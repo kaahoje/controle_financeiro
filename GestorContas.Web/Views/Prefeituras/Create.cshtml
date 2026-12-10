@@ -40,6 +40,14 @@
                         <span asp-validation-for="Entrada" class="text-danger small d-block"></span>
                     </div>
                 </div>
+                <div class="col-12">
+                    <div class="form-check form-switch mt-1">
+                        <input class="form-check-input" type="checkbox" asp-for="RecebidoEfetivamente" id="modal_pref_recebido">
+                        <label class="form-check-label fw-bold" for="modal_pref_recebido">
+                            Recebido do Cliente? <small class="text-muted fw-normal">(Indica se o valor já foi efetivamente recebido do cliente)</small>
+                        </label>
+                    </div>
+                </div>
             </div>
             <hr class="my-4">
             <div class="d-flex justify-content-end">
@@ -90,6 +98,14 @@ else
                                             É Recebimento? <small class="text-muted fw-normal">(Ativado = Recebimento | Desativado = Pagamento)</small>
                                         </label>
                                         <span asp-validation-for="Entrada" class="text-danger small d-block"></span>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check form-switch mt-1">
+                                        <input class="form-check-input" type="checkbox" asp-for="RecebidoEfetivamente">
+                                        <label class="form-check-label fw-bold">
+                                            Recebido do Cliente? <small class="text-muted fw-normal">(Indica se o valor já foi efetivamente recebido do cliente)</small>
+                                        </label>
                                     </div>
                                 </div>
                             </div>

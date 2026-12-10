@@ -29,7 +29,7 @@ namespace GestorContas.Web.Controllers
             ViewBag.AnoSelecionado = anoSelecionado;
             ViewBag.Busca = busca;
             ViewBag.Tipo = tipo;
-            
+
             ViewBag.Meses = Enumerable.Range(1, 12)
                 .Select(m => new { Id = m, Nome = new DateTime(2000, m, 1).ToString("MMMM") })
                 .ToList();
@@ -56,23 +56,26 @@ namespace GestorContas.Web.Controllers
             ViewBag.TotalPagamentos = (decimal)await queryTotalizador.Where(p => p.Entrada == false).SumAsync(p => (double)(p.Valor ?? 0));
             ViewBag.SaldoMes = (decimal)ViewBag.TotalRecebimentos - (decimal)ViewBag.TotalPagamentos;
 
+            ViewBag.TotalRecebimentosCliente = (decimal)await queryTotalizador.Where(p => p.Entrada == true && p.RecebidoEfetivamente == true).SumAsync(p => (double)(p.Valor ?? 0));
+            ViewBag.SaldoRecebidoCliente = (decimal)ViewBag.TotalRecebimentosCliente - (decimal)ViewBag.TotalPagamentos;
+
             // 2. Query do Grid (Filtrada pelo mês/ano selecionados e filtros de busca)
             var gridQuery = baseQuery.AsQueryable();
 
             if (mesSelecionado > 0 && anoSelecionado > 0)
             {
-                gridQuery = gridQuery.Where(p => p.VencimentoDaParcela.HasValue && 
-                                           p.VencimentoDaParcela.Value.Month == mesSelecionado && 
+                gridQuery = gridQuery.Where(p => p.VencimentoDaParcela.HasValue &&
+                                           p.VencimentoDaParcela.Value.Month == mesSelecionado &&
                                            p.VencimentoDaParcela.Value.Year == anoSelecionado);
             }
             else if (mesSelecionado > 0)
             {
-                gridQuery = gridQuery.Where(p => p.VencimentoDaParcela.HasValue && 
+                gridQuery = gridQuery.Where(p => p.VencimentoDaParcela.HasValue &&
                                            p.VencimentoDaParcela.Value.Month == mesSelecionado);
             }
             else if (anoSelecionado > 0)
             {
-                gridQuery = gridQuery.Where(p => p.VencimentoDaParcela.HasValue && 
+                gridQuery = gridQuery.Where(p => p.VencimentoDaParcela.HasValue &&
                                            p.VencimentoDaParcela.Value.Year == anoSelecionado);
             }
 
@@ -107,15 +110,18 @@ namespace GestorContas.Web.Controllers
         // POST: Prefeituras/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela")] Prefeitura prefeitura)
+        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente")] Prefeitura prefeitura)
         {
             prefeitura.Data = DateTime.Now; // Data de auditoria: data do cadastro
+            prefeitura.ConsiderarNoFaturamentoMei = prefeitura.Entrada;
+            prefeitura.RecebidoEfetivamente = prefeitura.Entrada && prefeitura.RecebidoEfetivamente;
+            prefeitura.DataRecebimentoEfetivo = prefeitura.RecebidoEfetivamente ? DateTime.Today : null;
             if (ModelState.IsValid)
             {
                 _context.Add(prefeitura);
                 await _context.SaveChangesAsync();
                 TempData["MensagemSucesso"] = "Registro salvo com sucesso!";
-                
+
                 if (IsAjaxRequest)
                     return Json(new { success = true });
 
@@ -145,7 +151,7 @@ namespace GestorContas.Web.Controllers
         // POST: Prefeituras/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela")] Prefeitura prefeitura)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente")] Prefeitura prefeitura)
         {
             if (id != prefeitura.Id) return NotFound();
 
@@ -153,13 +159,22 @@ namespace GestorContas.Web.Controllers
             {
                 try
                 {
-                    // Recuperar a data original de auditoria para não perdê-la
-                    var originalData = await _context.Prefeituras.AsNoTracking()
-                        .Where(p => p.Id == id)
-                        .Select(p => p.Data)
-                        .FirstOrDefaultAsync();
-                    
-                    prefeitura.Data = originalData;
+                    // Recuperar dados originais de auditoria e metadados fiscais gerenciados pela tela /Mei
+                    var original = await _context.Prefeituras.AsNoTracking()
+                        .FirstOrDefaultAsync(p => p.Id == id);
+
+                    if (original != null)
+                    {
+                        prefeitura.Data = original.Data;
+                        prefeitura.ConsiderarNoFaturamentoMei = prefeitura.Entrada && original.ConsiderarNoFaturamentoMei;
+                        prefeitura.NotaFiscalEmitida = prefeitura.Entrada && original.NotaFiscalEmitida;
+                        prefeitura.NumeroNotaFiscal = prefeitura.Entrada ? original.NumeroNotaFiscal : null;
+                        prefeitura.DataEmissaoNota = prefeitura.Entrada ? original.DataEmissaoNota : null;
+                        prefeitura.RecebidoEfetivamente = prefeitura.Entrada && prefeitura.RecebidoEfetivamente;
+                        prefeitura.DataRecebimentoEfetivo = prefeitura.RecebidoEfetivamente
+                            ? (original.DataRecebimentoEfetivo ?? DateTime.Today)
+                            : null;
+                    }
 
                     _context.Update(prefeitura);
                     await _context.SaveChangesAsync();
@@ -228,6 +243,12 @@ namespace GestorContas.Web.Controllers
                 Descricao = original.Descricao,
                 Valor = original.Valor,
                 Entrada = original.Entrada,
+                ConsiderarNoFaturamentoMei = original.Entrada && original.ConsiderarNoFaturamentoMei,
+                NotaFiscalEmitida = false,
+                NumeroNotaFiscal = null,
+                DataEmissaoNota = null,
+                RecebidoEfetivamente = false,
+                DataRecebimentoEfetivo = null,
                 Data = DateTime.Now, // Nova data de auditoria para a cópia
                 VencimentoDaParcela = original.VencimentoDaParcela?.AddMonths(1)
             };
@@ -241,6 +262,84 @@ namespace GestorContas.Web.Controllers
                 return Json(new { success = true });
 
             return RedirectToAction(nameof(Index));
+        }
+
+        // POST: Prefeituras/ToggleRecebido/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleRecebido(int id)
+        {
+            var prefeitura = await _context.Prefeituras.FindAsync(id);
+            if (prefeitura == null) return NotFound();
+
+            if (prefeitura.Entrada)
+            {
+                prefeitura.RecebidoEfetivamente = !prefeitura.RecebidoEfetivamente;
+                prefeitura.DataRecebimentoEfetivo = prefeitura.RecebidoEfetivamente ? DateTime.Today : null;
+                await _context.SaveChangesAsync();
+            }
+
+            if (IsAjaxRequest)
+                return Json(new { success = true, recebido = prefeitura.RecebidoEfetivamente });
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        // POST: Prefeituras/ToggleRecebidoTodos
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleRecebidoTodos(int? mes, int? ano, string? busca, bool? tipo, bool marcar)
+        {
+            var dataAtual = DateTime.Today;
+            var mesSelecionado = mes ?? dataAtual.Month;
+            var anoSelecionado = ano ?? dataAtual.Year;
+
+            var query = _context.Prefeituras.Where(p => p.Entrada == true);
+
+            if (mesSelecionado > 0 && anoSelecionado > 0)
+            {
+                query = query.Where(p => p.VencimentoDaParcela.HasValue &&
+                                         p.VencimentoDaParcela.Value.Month == mesSelecionado &&
+                                         p.VencimentoDaParcela.Value.Year == anoSelecionado);
+            }
+            else if (mesSelecionado > 0)
+            {
+                query = query.Where(p => p.VencimentoDaParcela.HasValue &&
+                                         p.VencimentoDaParcela.Value.Month == mesSelecionado);
+            }
+            else if (anoSelecionado > 0)
+            {
+                query = query.Where(p => p.VencimentoDaParcela.HasValue &&
+                                         p.VencimentoDaParcela.Value.Year == anoSelecionado);
+            }
+
+            if (!string.IsNullOrWhiteSpace(busca))
+            {
+                var termo = busca.Trim();
+                query = query.Where(p => p.Descricao != null && EF.Functions.Like(p.Descricao, $"%{termo}%"));
+            }
+
+            if (tipo.HasValue && tipo.Value == false)
+            {
+                query = query.Where(p => false);
+            }
+
+            var itens = await query.ToListAsync();
+            foreach (var item in itens)
+            {
+                item.RecebidoEfetivamente = marcar;
+                item.DataRecebimentoEfetivo = marcar ? (item.DataRecebimentoEfetivo ?? DateTime.Today) : null;
+            }
+
+            if (itens.Count > 0)
+            {
+                await _context.SaveChangesAsync();
+            }
+
+            if (IsAjaxRequest)
+                return Json(new { success = true, atualizados = itens.Count });
+
+            return RedirectToAction(nameof(Index), new { mes = mesSelecionado, ano = anoSelecionado, busca, tipo });
         }
 
         private bool PrefeituraExists(int id)

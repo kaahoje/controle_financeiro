@@ -1,7 +1,22 @@
 @model IEnumerable<GestorContas.Web.Models.Prefeitura>
 
-<!-- Totalizadores -->
-<div class="row mb-4">
+<!-- Alternador de Totalizadores -->
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <span class="text-muted small fw-semibold">
+        <i class="bi bi-sliders me-1"></i> Modo de Totalização:
+    </span>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Alternar totalizador">
+        <button type="button" class="btn btn-primary btn-toggle-totalizador active" data-modo="geral">
+            <i class="bi bi-calculator me-1"></i> Totalizador Geral
+        </button>
+        <button type="button" class="btn btn-outline-primary btn-toggle-totalizador" data-modo="cliente">
+            <i class="bi bi-check2-circle me-1"></i> Recebido do Cliente
+        </button>
+    </div>
+</div>
+
+<!-- Totalizador Geral -->
+<div id="totalizadorGeral" class="row mb-4">
     <div class="col-md-4">
         <div class="card shadow-sm border-success bg-light">
             <div class="card-body text-center">
@@ -34,12 +49,66 @@
     </div>
 </div>
 
+<!-- Totalizador Recebido do Cliente -->
+<div id="totalizadorCliente" class="row mb-4 d-none">
+    <div class="col-md-4">
+        <div class="card shadow-sm border-success bg-light">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Recebido do Cliente (Acumulado)</h6>
+                <h3 class="text-success fw-bold mb-0">
+                    <i class="bi bi-check-circle-fill"></i> @(((decimal)ViewBag.TotalRecebimentosCliente).ToString("C"))
+                </h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-danger bg-light">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Pagamentos / Receita = False (Acumulado)</h6>
+                <h3 class="text-danger fw-bold mb-0">
+                    <i class="bi bi-dash-circle-fill"></i> @(((decimal)ViewBag.TotalPagamentos).ToString("C"))
+                </h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm border-info bg-light">
+            <div class="card-body text-center">
+                <h6 class="text-muted mb-2">Saldo Recebido (Acumulado)</h6>
+                <h3 class="@((decimal)ViewBag.SaldoRecebidoCliente >= 0 ? "text-primary" : "text-danger") fw-bold mb-0">
+                    <i class="bi bi-cash-coin"></i> @(((decimal)ViewBag.SaldoRecebidoCliente).ToString("C"))
+                </h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+@{
+    var recebimentosVisiveis = Model.Where(p => p.Entrada == true).ToList();
+    var todosRecebidos = recebimentosVisiveis.Any() && recebimentosVisiveis.All(p => p.RecebidoEfetivamente);
+}
+
 <div class="card shadow-sm">
-    <div class="card-header bg-light d-flex justify-content-between align-items-center">
+    <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
         <h5 class="mb-0"><i class="bi bi-list-ul"></i> Detalhamento das Prefeituras</h5>
-        <span class="badge bg-primary">
-            @Model.Count() @(ViewBag.MesSelecionado > 0 && ViewBag.AnoSelecionado > 0 ? "registros no mês" : (ViewBag.MesSelecionado == 0 && ViewBag.AnoSelecionado > 0 ? "registros no ano" : "registros"))
-        </span>
+        <div class="d-flex align-items-center gap-2">
+            @if (recebimentosVisiveis.Any())
+            {
+                <form asp-action="ToggleRecebidoTodos" method="post" class="d-inline form-ajax-toggle-todos">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="marcar" value="@(todosRecebidos ? "false" : "true")" />
+                    <button type="submit"
+                            class="btn btn-sm @(todosRecebidos ? "btn-outline-secondary" : "btn-outline-success")"
+                            title="@(todosRecebidos ? "Desmarcar todos os recebimentos exibidos" : "Marcar todos os recebimentos exibidos como recebidos do cliente")">
+                        <i class="bi @(todosRecebidos ? "bi-x-square" : "bi-check2-all") me-1"></i>
+                        @(todosRecebidos ? "Desmarcar Todos" : "Marcar Todos Recebidos")
+                    </button>
+                </form>
+            }
+            <span class="badge bg-primary">
+                @Model.Count() @(ViewBag.MesSelecionado > 0 && ViewBag.AnoSelecionado > 0 ? "registros no mês" : (ViewBag.MesSelecionado == 0 && ViewBag.AnoSelecionado > 0 ? "registros no ano" : "registros"))
+            </span>
+        </div>
     </div>
     <div class="card-body p-0">
         @if (Model.Any())
@@ -52,6 +121,7 @@
                             <th>Descrição</th>
                             <th class="text-end">Valor</th>
                             <th class="text-center">Tipo</th>
+                            <th class="text-center">Recebido do Cliente</th>
                             <th class="text-center">Ações</th>
                         </tr>
                     </thead>
@@ -63,7 +133,7 @@
                         @foreach (var grupo in grupos)
                         {
                             <tr class="@(grupo.Key == true ? "table-success text-success" : "table-danger text-danger") fw-bold">
-                                <td colspan="5">
+                                <td colspan="6">
                                     <i class="bi @(grupo.Key == true ? "bi-arrow-up-circle-fill" : "bi-arrow-down-circle-fill")"></i>
                                     @(grupo.Key == true ? "RECEBIMENTOS" : "PAGAMENTOS")
                                 </td>
@@ -89,6 +159,24 @@
                                         else
                                         {
                                             <span class="badge bg-danger">Pagamento</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        @if (item.Entrada == true)
+                                        {
+                                            <form asp-action="ToggleRecebido" asp-route-id="@item.Id" method="post" class="d-inline form-ajax-toggle-recebido">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit"
+                                                        class="btn btn-sm @(item.RecebidoEfetivamente ? "btn-success" : "btn-outline-secondary")"
+                                                        title="Clique para alternar status de recebimento do cliente">
+                                                    <i class="bi @(item.RecebidoEfetivamente ? "bi-check-circle-fill" : "bi-circle") me-1"></i>
+                                                    @(item.RecebidoEfetivamente ? "Sim" : "Não")
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
                                         }
                                     </td>
                                     <td class="text-center">
@@ -121,7 +209,7 @@
                                 <td class="text-end @(grupo.Key == true ? "text-success" : "text-danger")" style="font-size: 1.1rem;">
                                     @grupo.Sum(p => p.Valor ?? 0).ToString("C")
                                 </td>
-                                <td colspan="2"></td>
+                                <td colspan="3"></td>
                             </tr>
                         }
                     </tbody>

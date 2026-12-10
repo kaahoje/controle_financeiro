@@ -87,6 +87,24 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <script>
         let timeout = null;
+
+        function aplicarModoTotalizador() {
+            const modo = localStorage.getItem('prefeituras_modo_totalizador') || 'geral';
+            if (modo === 'cliente') {
+                $('#totalizadorGeral').addClass('d-none');
+                $('#totalizadorCliente').removeClass('d-none');
+            } else {
+                $('#totalizadorCliente').addClass('d-none');
+                $('#totalizadorGeral').removeClass('d-none');
+            }
+
+            $('.btn-toggle-totalizador').each(function () {
+                const isSelected = $(this).data('modo') === modo;
+                $(this).toggleClass('btn-primary active', isSelected)
+                       .toggleClass('btn-outline-primary', !isSelected);
+            });
+        }
+
         function Filtrar() {
             const form = $('#formFiltro');
             const url = window.location.pathname;
@@ -94,12 +112,61 @@
 
             $.get(url + '?' + formData, function (data) {
                 $('#gridContainer').html(data);
+                aplicarModoTotalizador();
             }).fail(function () {
                 console.error('Erro ao filtrar prefeituras');
             });
         }
 
         $(function() {
+            aplicarModoTotalizador();
+
+            // Alternar entre Totalizador Geral e Recebido do Cliente
+            $(document).on('click', '.btn-toggle-totalizador', function () {
+                const modo = $(this).data('modo');
+                localStorage.setItem('prefeituras_modo_totalizador', modo);
+                aplicarModoTotalizador();
+            });
+
+            // Alternar flag Recebido do Cliente diretamente no grid
+            $(document).on('submit', '.form-ajax-toggle-recebido', function (e) {
+                e.preventDefault();
+                const form = $(this);
+                $.ajax({
+                    url: form.attr('action'),
+                    type: 'POST',
+                    data: form.serialize(),
+                    success: function (res) {
+                        if (res && res.success) {
+                            Filtrar();
+                        }
+                    },
+                    error: function () {
+                        showToast('Erro ao atualizar status de recebimento.', 'Erro', 'danger');
+                    }
+                });
+            });
+
+            // Marcar / Desmarcar todos os recebimentos exibidos
+            $(document).on('submit', '.form-ajax-toggle-todos', function (e) {
+                e.preventDefault();
+                const form = $(this);
+                const dados = form.serialize() + '&' + $('#formFiltro').serialize();
+                $.ajax({
+                    url: form.attr('action'),
+                    type: 'POST',
+                    data: dados,
+                    success: function (res) {
+                        if (res && res.success) {
+                            Filtrar();
+                        }
+                    },
+                    error: function () {
+                        showToast('Erro ao atualizar status de todos os registros.', 'Erro', 'danger');
+                    }
+                });
+            });
+
             // Filtro automático para selects
             $('#formFiltro select').on('change', function() {
                 Filtrar();

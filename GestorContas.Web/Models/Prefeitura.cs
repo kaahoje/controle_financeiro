@@ -24,5 +24,23 @@ namespace GestorContas.Web.Models
         [Required(ErrorMessage = "A data de vencimento é obrigatória")]
         [Display(Name = "Vencimento da Parcela")]
         public DateTime? VencimentoDaParcela { get; set; }
+
+        [Display(Name = "Compõe Faturamento MEI?")]
+        public bool ConsiderarNoFaturamentoMei { get; set; } = true;
+
+        [Display(Name = "NFS-e Emitida?")]
+        public bool NotaFiscalEmitida { get; set; } = false;
+
+        [Display(Name = "Nº da NFS-e")]
+        public string? NumeroNotaFiscal { get; set; }
+
+        [Display(Name = "Data Emissão NFS-e")]
+        public DateTime? DataEmissaoNota { get; set; }
+
+        [Display(Name = "Liquidado / Recebido?")]
+        public bool RecebidoEfetivamente { get; set; } = false;
+
+        [Display(Name = "Data do Recebimento")]
+        public DateTime? DataRecebimentoEfetivo { get; set; }
     }
 }
