@@ -1,0 +1,154 @@
+@model GestorContas.Web.Models.ViewModels.DeclaracaoAnualMeiFormViewModel
+
+<div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+        <div>
+            <h5 class="mb-0 fw-bold text-primary">
+                <i class="bi bi-send-check me-1"></i> Declaração Anual DASN-SIMEI — Ano-Calendário @Model.Declaracao.AnoCalendario
+            </h5>
+            <small class="text-muted">Entrega obrigatória até <strong>31/05/@(Model.Declaracao.AnoCalendario + 1)</strong> (mesmo se faturamento zero).</small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <select id="dasnAnoSel" class="form-select form-select-sm" style="width:auto;">
+                @for (int a = DateTime.Today.Year - 5; a <= DateTime.Today.Year; a++)
+                {
+                    <option value="@a" selected="@(a == Model.Declaracao.AnoCalendario)">@a</option>
+                }
+            </select>
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="trocarAnoDasn()">Carregar</button>
+            <a href="https://www8.receita.fazenda.gov.br/SimplesNacional/Aplicacoes/ATSPO/dasnsimei.app/Identificacao" target="_blank" class="btn btn-sm btn-outline-dark">
+                <i class="bi bi-box-arrow-up-right me-1"></i> Portal DASN-SIMEI
+            </a>
+        </div>
+    </div>
+
+    <div class="alert alert-info py-2 small mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <strong>Consolidação automática (@Model.Declaracao.AnoCalendario):</strong>
+            Serviços: <strong>@Model.ReceitaSugeridaServicos.ToString("C")</strong> •
+            Comércio/Ind.: <strong>@Model.ReceitaSugeridaComercioIndustria.ToString("C")</strong> •
+            Despesas: <strong>@Model.DespesasSugeridasAno.ToString("C")</strong> •
+            Relatórios assinados: <strong>@Model.QtdRelatoriosConcluidos/12</strong>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" onclick="importarConsolidadoDasn()">
+            <i class="bi bi-magic me-1"></i> Puxar Consolidado do Ano
+        </button>
+    </div>
+
+    <form asp-action="DeclaracaoAnualMei" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Declaracao.Id" value="@Model.Declaracao.Id" />
+        <input type="hidden" name="Declaracao.AnoCalendario" value="@Model.Declaracao.AnoCalendario" />
+
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Receita Comércio / Indústria (R$)</label>
+                <input type="text" name="Declaracao.ReceitaComercioIndustria" id="dasnRecCom" class="form-control money-mask dasn-campo"
+                       value="@Model.Declaracao.ReceitaComercioIndustria.ToString("N2")" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Receita Prestação de Serviços (R$)</label>
+                <input type="text" name="Declaracao.ReceitaServicos" id="dasnRecSrv" class="form-control money-mask dasn-campo"
+                       value="@Model.Declaracao.ReceitaServicos.ToString("N2")" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Despesas Comprovadas no Ano (R$)</label>
+                <input type="text" name="Declaracao.DespesasComprovadasAno" id="dasnDespesas" class="form-control money-mask dasn-campo"
+                       value="@Model.Declaracao.DespesasComprovadasAno.ToString("N2")" />
+            </div>
+
+            <div class="col-md-6">
+                <div class="p-2 px-3 rounded bg-light border d-flex justify-content-between align-items-center">
+                    <span class="small fw-bold">Receita Bruta Total (Teto: @Model.LimiteAnualAplicavel.ToString("C"))</span>
+                    <span class="fs-5 fw-bold text-primary" id="lblDasnTotal">@Model.Declaracao.ReceitaTotal.ToString("C")</span>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="p-2 px-3 rounded bg-success-subtle border border-success-subtle d-flex justify-content-between align-items-center">
+                    <span class="small fw-bold text-success-emphasis">Apoio IRPF: Parcela Isenta (32% Srv / 8% Com)</span>
+                    <span class="fs-6 fw-bold text-success" id="lblDasnIsento">@Model.ParcelaIsentaIrpf.ToString("C")</span>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="form-check form-switch mt-2">
+                    <input class="form-check-input" type="checkbox" name="Declaracao.TeveEmpregado" value="true" id="chkDasnEmp" @(Model.Declaracao.TeveEmpregado ? "checked" : "") />
+                    <label class="form-check-label small fw-semibold" for="chkDasnEmp">Possuiu empregado no ano?</label>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-check form-switch mt-2">
+                    <input class="form-check-input" type="checkbox" name="Declaracao.Retificadora" value="true" id="chkDasnRet" @(Model.Declaracao.Retificadora ? "checked" : "") />
+                    <label class="form-check-label small fw-semibold" for="chkDasnRet">Declaração Retificadora?</label>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-check form-switch mt-2">
+                    <input class="form-check-input" type="checkbox" name="Declaracao.Transmitida" value="true" id="chkDasnTrans" @(Model.Declaracao.Transmitida ? "checked" : "") />
+                    <label class="form-check-label small fw-bold text-success" for="chkDasnTrans">DASN-SIMEI Transmitida</label>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Data da Transmissão</label>
+                <input type="date" name="Declaracao.DataTransmissao" id="dasnDataTrans" class="form-control" value="@(Model.Declaracao.DataTransmissao?.ToString("yyyy-MM-dd"))" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Número do Recibo</label>
+                <input type="text" name="Declaracao.NumeroRecibo" class="form-control" value="@Model.Declaracao.NumeroRecibo" placeholder="Nº do recibo de entrega" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">DAS Excesso de Receita (R$)</label>
+                <input type="text" name="Declaracao.ValorDasExcesso" class="form-control money-mask" value="@Model.Declaracao.ValorDasExcesso.ToString("N2")" />
+            </div>
+
+            <div class="col-12">
+                <label class="form-label small fw-bold">Observações</label>
+                <input type="text" name="Declaracao.Observacoes" class="form-control" value="@Model.Declaracao.Observacoes" placeholder="Anotações sobre a declaração ou IRPF..." />
+            </div>
+        </div>
+
+        <hr class="my-3" />
+        <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-success"><i class="bi bi-check-lg me-1"></i> Salvar DASN-SIMEI</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    function parseDasnVal(v) {
+        if (!v) return 0;
+        const n = parseFloat(v.toString().replace(/\./g, '').replace(',', '.'));
+        return isNaN(n) ? 0 : n;
+    }
+    function recalcularDasn() {
+        const com = parseDasnVal($('#dasnRecCom').val());
+        const srv = parseDasnVal($('#dasnRecSrv').val());
+        const tot = com + srv;
+        const isento = (com * 0.08) + (srv * 0.32);
+        $('#lblDasnTotal').text(tot.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+        $('#lblDasnIsento').text(isento.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+    }
+    function importarConsolidadoDasn() {
+        const com = parseFloat('@Model.ReceitaSugeridaComercioIndustria.ToString(System.Globalization.CultureInfo.InvariantCulture)');
+        const srv = parseFloat('@Model.ReceitaSugeridaServicos.ToString(System.Globalization.CultureInfo.InvariantCulture)');
+        const desp = parseFloat('@Model.DespesasSugeridasAno.ToString(System.Globalization.CultureInfo.InvariantCulture)');
+        $('#dasnRecCom').val(com.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        $('#dasnRecSrv').val(srv.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        $('#dasnDespesas').val(desp.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        recalcularDasn();
+    }
+    function trocarAnoDasn() {
+        const a = $('#dasnAnoSel').val();
+        abrirModal('/Mei/DeclaracaoAnualMei?anoCalendario=' + a, 'Declaração Anual DASN-SIMEI (' + a + ')', 'modal-xl');
+    }
+    $(function () {
+        $('.dasn-campo').on('input keyup change', recalcularDasn);
+        $('#chkDasnTrans').on('change', function () {
+            if ($(this).is(':checked') && !$('#dasnDataTrans').val()) {
+                $('#dasnDataTrans').val('@DateTime.Today.ToString("yyyy-MM-dd")');
+            }
+        });
+    });
+</script>

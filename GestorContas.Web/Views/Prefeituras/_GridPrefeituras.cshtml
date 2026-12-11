@@ -118,6 +118,7 @@
                     <thead class="table-dark">
                         <tr>
                             <th>Data Vencimento</th>
+                            <th>Cliente</th>
                             <th>Descrição</th>
                             <th class="text-end">Valor</th>
                             <th class="text-center">Tipo</th>
@@ -133,7 +134,7 @@
                         @foreach (var grupo in grupos)
                         {
                             <tr class="@(grupo.Key == true ? "table-success text-success" : "table-danger text-danger") fw-bold">
-                                <td colspan="6">
+                                <td colspan="7">
                                     <i class="bi @(grupo.Key == true ? "bi-arrow-up-circle-fill" : "bi-arrow-down-circle-fill")"></i>
                                     @(grupo.Key == true ? "RECEBIMENTOS" : "PAGAMENTOS")
                                 </td>
@@ -146,6 +147,16 @@
                                         <span class="badge bg-secondary">
                                             @(item.VencimentoDaParcela?.ToString("dd/MM/yyyy") ?? "-")
                                         </span>
+                                    </td>
+                                    <td>
+                                        @if (item.Cliente != null)
+                                        {
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">@item.Cliente.Nome</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">-</span>
+                                        }
                                     </td>
                                     <td class="fw-semibold">@item.Descricao</td>
                                     <td class="text-end fw-bold @(item.Entrada == true ? "text-success" : "text-danger")">
@@ -205,7 +216,7 @@
                             }
 
                             <tr class="bg-light fw-bold text-end">
-                                <td colspan="2" class="text-end text-muted">Subtotal @(grupo.Key == true ? "Recebimentos" : "Pagamentos"):</td>
+                                <td colspan="3" class="text-end text-muted">Subtotal @(grupo.Key == true ? "Recebimentos" : "Pagamentos"):</td>
                                 <td class="text-end @(grupo.Key == true ? "text-success" : "text-danger")" style="font-size: 1.1rem;">
                                     @grupo.Sum(p => p.Valor ?? 0).ToString("C")
                                 </td>

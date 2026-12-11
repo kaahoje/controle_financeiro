@@ -42,5 +42,11 @@ namespace GestorContas.Web.Models
 
         [Display(Name = "Data do Recebimento")]
         public DateTime? DataRecebimentoEfetivo { get; set; }
+
+        [Display(Name = "Cliente")]
+        public int? ClienteId { get; set; }
+
+        [ForeignKey(nameof(ClienteId))]
+        public Cliente? Cliente { get; set; }
     }
 }

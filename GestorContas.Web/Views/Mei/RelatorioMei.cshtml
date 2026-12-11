@@ -1,0 +1,297 @@
+@model GestorContas.Web.Models.ViewModels.RelatorioMeiFormViewModel
+@using GestorContas.Web.Models.Mei
+
+<div id="relatorioMeiContainer">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+        <div>
+            <h5 class="mb-0 fw-bold text-primary">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i>
+                Relatório Mensal das Receitas Brutas (Anexo X - CGSN 140/2018)
+            </h5>
+            <small class="text-muted">
+                Competência: <strong>@Model.NomeMes / @Model.Relatorio.Ano</strong>
+                • Prazo legal de preenchimento e guarda (5 anos): até dia 20 do mês seguinte.
+            </small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <select id="relMeiMesSel" class="form-select form-select-sm" style="width: auto;">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    var nomeM = new DateTime(2000, m, 1).ToString("MMM");
+                    <option value="@m" selected="@(m == Model.Relatorio.Mes)">@nomeM</option>
+                }
+            </select>
+            <select id="relMeiAnoSel" class="form-select form-select-sm" style="width: auto;">
+                @for (int a = DateTime.Today.Year - 5; a <= DateTime.Today.Year + 1; a++)
+                {
+                    <option value="@a" selected="@(a == Model.Relatorio.Ano)">@a</option>
+                }
+            </select>
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="trocarCompetenciaRelatorioMei()">
+                <i class="bi bi-arrow-repeat"></i> Carregar
+            </button>
+            <a href="/Mei/ImprimirRelatorioMei?mes=@Model.Relatorio.Mes&ano=@Model.Relatorio.Ano" target="_blank" class="btn btn-sm btn-outline-dark">
+                <i class="bi bi-printer me-1"></i> Imprimir Anexo X
+            </a>
+        </div>
+    </div>
+
+    <!-- Integração com Recebimentos das Prefeituras -->
+    <div class="alert alert-info border-info-subtle mb-3 py-2">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <div class="fw-bold small text-dark">
+                    <i class="bi bi-building-check me-1 text-primary"></i>
+                    Integração automática com Recebimentos das Prefeituras em @Model.NomeMes/@Model.Relatorio.Ano (@Model.QtdRecebimentosMei registro(s) MEI):
+                </div>
+                <div class="small">
+                    Com NFS-e emitida (@Model.QtdNotasEmitidas): <strong>@Model.TotalPrefeiturasComNota.ToString("C")</strong>
+                    <span class="mx-2">|</span>
+                    Sem NFS-e marcada: <strong>@Model.TotalPrefeiturasSemNota.ToString("C")</strong>
+                    <span class="mx-2">|</span>
+                    Total Prefeituras MEI: <strong class="text-primary">@Model.TotalPrefeiturasMei.ToString("C")</strong>
+                    @if (Model.TotalPagamentosPrefeiturasMes > 0)
+                    {
+                        <span class="mx-2">|</span>
+                        <span>Despesas/Pagamentos no mês: <strong>@Model.TotalPagamentosPrefeiturasMes.ToString("C")</strong></span>
+                    }
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-1">
+                <button type="button" class="btn btn-sm btn-primary" onclick="importarPrefeiturasParaRelatorio(false)" title="Preenche VIII com o total com NFS-e e VII com o restante">
+                    <i class="bi bi-magic me-1"></i> Preencher VII e VIII
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="importarPrefeiturasParaRelatorio(true)" title="Considera todos os recebimentos MEI como prestados com NFS-e no campo VIII">
+                    <i class="bi bi-check2-all me-1"></i> Tudo no Campo VIII (c/ NFS-e)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <form asp-action="RelatorioMei" method="post" id="formRelatorioMei">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Relatorio.Id" value="@Model.Relatorio.Id" />
+        <input type="hidden" name="Relatorio.Mes" value="@Model.Relatorio.Mes" />
+        <input type="hidden" name="Relatorio.Ano" value="@Model.Relatorio.Ano" />
+        <input type="hidden" name="concluir" id="relMeiConcluirFlag" value="false" />
+
+        <div class="row g-3">
+            <!-- Bloco 3: Prestação de Serviços (Principal para Prefeituras) -->
+            <div class="col-12">
+                <div class="card border-primary">
+                    <div class="card-header bg-primary text-white py-2 d-flex justify-content-between align-items-center">
+                        <span>3. RECEITA BRUTA MENSAL – PRESTAÇÃO DE SERVIÇOS</span>
+                        <span class="badge bg-light text-primary fs-6" id="lblTotalServicos">IX: @Model.Relatorio.TotalServicos.ToString("C")</span>
+                    </div>
+                    <div class="card-body py-2">
+                        <div class="row g-2 align-items-center">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold mb-1">VII – Prestação de serviços com dispensa de documento fiscal (R$)</label>
+                                <input type="text" name="Relatorio.ServicosSemNota" id="campoServicosSemNota"
+                                       class="form-control money-mask rel-mei-valor"
+                                       value="@Model.Relatorio.ServicosSemNota.ToString("N2")" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold mb-1">VIII – Prestação de serviços com documento fiscal emitido / NFS-e (R$)</label>
+                                <input type="text" name="Relatorio.ServicosComNota" id="campoServicosComNota"
+                                       class="form-control money-mask rel-mei-valor"
+                                       value="@Model.Relatorio.ServicosComNota.ToString("N2")" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bloco 1: Comércio -->
+            <div class="col-md-6">
+                <div class="card border-secondary-subtle h-100">
+                    <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
+                        <span class="small fw-bold">1. REVENDA DE MERCADORIAS (COMÉRCIO)</span>
+                        <span class="badge bg-secondary" id="lblTotalComercio">III: @Model.Relatorio.TotalComercio.ToString("C")</span>
+                    </div>
+                    <div class="card-body py-2">
+                        <div class="mb-2">
+                            <label class="form-label small mb-1">I – Com dispensa de documento fiscal (R$)</label>
+                            <input type="text" name="Relatorio.ComercioSemNota" id="campoComercioSemNota"
+                                   class="form-control form-control-sm money-mask rel-mei-valor"
+                                   value="@Model.Relatorio.ComercioSemNota.ToString("N2")" />
+                        </div>
+                        <div>
+                            <label class="form-label small mb-1">II – Com documento fiscal emitido (R$)</label>
+                            <input type="text" name="Relatorio.ComercioComNota" id="campoComercioComNota"
+                                   class="form-control form-control-sm money-mask rel-mei-valor"
+                                   value="@Model.Relatorio.ComercioComNota.ToString("N2")" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bloco 2: Indústria -->
+            <div class="col-md-6">
+                <div class="card border-secondary-subtle h-100">
+                    <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
+                        <span class="small fw-bold">2. PRODUTOS INDUSTRIALIZADOS (INDÚSTRIA)</span>
+                        <span class="badge bg-secondary" id="lblTotalIndustria">VI: @Model.Relatorio.TotalIndustria.ToString("C")</span>
+                    </div>
+                    <div class="card-body py-2">
+                        <div class="mb-2">
+                            <label class="form-label small mb-1">IV – Com dispensa de documento fiscal (R$)</label>
+                            <input type="text" name="Relatorio.IndustriaSemNota" id="campoIndustriaSemNota"
+                                   class="form-control form-control-sm money-mask rel-mei-valor"
+                                   value="@Model.Relatorio.IndustriaSemNota.ToString("N2")" />
+                        </div>
+                        <div>
+                            <label class="form-label small mb-1">V – Com documento fiscal emitido (R$)</label>
+                            <input type="text" name="Relatorio.IndustriaComNota" id="campoIndustriaComNota"
+                                   class="form-control form-control-sm money-mask rel-mei-valor"
+                                   value="@Model.Relatorio.IndustriaComNota.ToString("N2")" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Geral X -->
+            <div class="col-12">
+                <div class="p-3 rounded bg-success-subtle border border-success d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-bold text-success-emphasis">X – TOTAL GERAL DAS RECEITAS BRUTAS NO MÊS (III + VI + IX)</div>
+                        <small class="text-muted">Este valor compõe a base mensal para a DASN-SIMEI e o controle do limite anual.</small>
+                    </div>
+                    <div class="fs-3 fw-bold text-success" id="lblTotalGeralMei">@Model.Relatorio.TotalGeral.ToString("C")</div>
+                </div>
+            </div>
+
+            <!-- Documentos anexados, Despesas e Assinatura -->
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Despesas Comprovadas no Mês (R$)</label>
+                <input type="text" name="Relatorio.TotalDespesasComprovadasMes" id="campoDespesasMes"
+                       class="form-control money-mask"
+                       value="@Model.Relatorio.TotalDespesasComprovadasMes.ToString("N2")" />
+                <small class="text-muted">Ajuda a comprovar lucro isento no IRPF.</small>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Local de Assinatura</label>
+                <input type="text" name="Relatorio.LocalAssinatura" class="form-control"
+                       value="@(Model.Relatorio.LocalAssinatura ?? Model.Configuracao.MunicipioUf)"
+                       placeholder="Ex.: Aracaju - SE" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Data de Preenchimento / Assinatura</label>
+                <input type="date" name="Relatorio.DataPreenchimento" class="form-control"
+                       value="@((Model.Relatorio.DataPreenchimento ?? DateTime.Today).ToString("yyyy-MM-dd"))" />
+            </div>
+
+            <div class="col-md-6">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" name="Relatorio.NotasComprasAnexadas" value="true" id="chkNotasCompras" @(Model.Relatorio.NotasComprasAnexadas ? "checked" : "") />
+                    <label class="form-check-label small fw-semibold" for="chkNotasCompras">
+                        Notas fiscais de compras de mercadorias/serviços tomadas anexadas (Guarda 5 anos)
+                    </label>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" name="Relatorio.NotasVendasServicosAnexadas" value="true" id="chkNotasEmitidas" @(Model.Relatorio.NotasVendasServicosAnexadas ? "checked" : "") />
+                    <label class="form-check-label small fw-semibold" for="chkNotasEmitidas">
+                        Notas fiscais de vendas / NFS-e emitidas no mês anexadas
+                    </label>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Situação</label>
+                <select name="Relatorio.Status" class="form-select">
+                    <option value="0" selected="@(Model.Relatorio.Status == StatusRelatorioMei.Rascunho)">Rascunho</option>
+                    <option value="1" selected="@(Model.Relatorio.Status == StatusRelatorioMei.ConcluidoAssinado)">Concluído e Assinado</option>
+                </select>
+            </div>
+            <div class="col-md-8">
+                <label class="form-label small fw-bold">Observações</label>
+                <input type="text" name="Relatorio.Observacoes" class="form-control" value="@Model.Relatorio.Observacoes" placeholder="Anotações sobre notas, retenções ou divergências..." />
+            </div>
+        </div>
+
+        <hr class="my-3" />
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <a href="/Mei/ImprimirRelatorioMei?mes=@Model.Relatorio.Mes&ano=@Model.Relatorio.Ano" target="_blank" class="btn btn-outline-dark">
+                <i class="bi bi-printer me-1"></i> Visualizar Impressão Oficial
+            </a>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-outline-primary" onclick="$('#relMeiConcluirFlag').val('false')">
+                    <i class="bi bi-save me-1"></i> Salvar Rascunho
+                </button>
+                <button type="submit" class="btn btn-success" onclick="$('#relMeiConcluirFlag').val('true')">
+                    <i class="bi bi-check-circle me-1"></i> Salvar e Concluir/Assinar
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+    function parsePtBrMoney(val) {
+        if (!val) return 0;
+        const clean = val.toString().replace(/\./g, '').replace(',', '.');
+        const num = parseFloat(clean);
+        return isNaN(num) ? 0 : num;
+    }
+
+    function formatPtBrMoney(num) {
+        return num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatPtBrCurrency(num) {
+        return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function recalcularTotaisRelatorioMei() {
+        const comSem = parsePtBrMoney($('#campoComercioSemNota').val());
+        const comCom = parsePtBrMoney($('#campoComercioComNota').val());
+        const indSem = parsePtBrMoney($('#campoIndustriaSemNota').val());
+        const indCom = parsePtBrMoney($('#campoIndustriaComNota').val());
+        const srvSem = parsePtBrMoney($('#campoServicosSemNota').val());
+        const srvCom = parsePtBrMoney($('#campoServicosComNota').val());
+
+        const totCom = comSem + comCom;
+        const totInd = indSem + indCom;
+        const totSrv = srvSem + srvCom;
+        const totGeral = totCom + totInd + totSrv;
+
+        $('#lblTotalComercio').text('III: ' + formatPtBrCurrency(totCom));
+        $('#lblTotalIndustria').text('VI: ' + formatPtBrCurrency(totInd));
+        $('#lblTotalServicos').text('IX: ' + formatPtBrCurrency(totSrv));
+        $('#lblTotalGeralMei').text(formatPtBrCurrency(totGeral));
+    }
+
+    function importarPrefeiturasParaRelatorio(tudoComNota) {
+        const comNota = parseFloat('@Model.TotalPrefeiturasComNota.ToString(System.Globalization.CultureInfo.InvariantCulture)');
+        const semNota = parseFloat('@Model.TotalPrefeiturasSemNota.ToString(System.Globalization.CultureInfo.InvariantCulture)');
+        const totalMei = parseFloat('@Model.TotalPrefeiturasMei.ToString(System.Globalization.CultureInfo.InvariantCulture)');
+        const despesas = parseFloat('@Model.TotalPagamentosPrefeiturasMes.ToString(System.Globalization.CultureInfo.InvariantCulture)');
+
+        if (tudoComNota) {
+            $('#campoServicosSemNota').val('0,00');
+            $('#campoServicosComNota').val(formatPtBrMoney(totalMei));
+        } else {
+            $('#campoServicosSemNota').val(formatPtBrMoney(semNota));
+            $('#campoServicosComNota').val(formatPtBrMoney(comNota));
+        }
+        if (despesas > 0 && parsePtBrMoney($('#campoDespesasMes').val()) === 0) {
+            $('#campoDespesasMes').val(formatPtBrMoney(despesas));
+        }
+        recalcularTotaisRelatorioMei();
+        showToast('Valores das Prefeituras aplicados ao formulário!', 'Integração MEI', 'info');
+    }
+
+    function trocarCompetenciaRelatorioMei() {
+        const m = $('#relMeiMesSel').val();
+        const a = $('#relMeiAnoSel').val();
+        abrirModal('/Mei/RelatorioMei?mes=' + m + '&ano=' + a, 'Relatório Mensal de Receitas Brutas - ' + String(m).padStart(2, '0') + '/' + a, 'modal-xl');
+    }
+
+    $(function () {
+        $('.rel-mei-valor').on('input keyup change', recalcularTotaisRelatorioMei);
+        recalcularTotaisRelatorioMei();
+    });
+</script>

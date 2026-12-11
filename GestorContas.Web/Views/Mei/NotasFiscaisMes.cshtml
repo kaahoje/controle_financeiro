@@ -1,0 +1,116 @@
+@model GestorContas.Web.Models.ViewModels.NotasFiscaisMesViewModel
+
+<div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+        <div>
+            <h5 class="mb-0 fw-bold text-primary">
+                <i class="bi bi-receipt me-1"></i> Controle de NFS-e e Recebimentos — @Model.NomeMes/@Model.Ano
+            </h5>
+            <small class="text-muted">Obrigação MEI: emitir NFS-e para 100% dos serviços prestados a PJs e Prefeituras.</small>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="https://www.nfse.gov.br/EmissorNacional" target="_blank" class="btn btn-sm btn-outline-dark">
+                <i class="bi bi-box-arrow-up-right me-1"></i> Emissor Nacional NFS-e
+            </a>
+            <button type="button" class="btn btn-sm btn-outline-success" onclick="marcarTodasNfse(true)">
+                <i class="bi bi-check-all me-1"></i> Marcar Todas NFS-e
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="marcarTodosRecebidos(true)">
+                <i class="bi bi-cash-stack me-1"></i> Marcar Todos Recebidos
+            </button>
+        </div>
+    </div>
+
+    <form asp-action="NotasFiscaisMes" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Mes" />
+        <input type="hidden" asp-for="Ano" />
+
+        @if (!Model.Itens.Any())
+        {
+            <div class="text-center py-4 text-muted">
+                <i class="bi bi-inbox fs-1"></i>
+                <p class="mt-2 mb-0">Nenhum recebimento cadastrado em @Model.NomeMes/@Model.Ano.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive" style="max-height: 460px; overflow-y: auto;">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light sticky-top">
+                        <tr>
+                            <th>Prefeitura / Descrição</th>
+                            <th class="text-end">Valor</th>
+                            <th class="text-center">Compõe MEI?</th>
+                            <th class="text-center">NFS-e Emitida?</th>
+                            <th style="width: 130px;">Nº NFS-e</th>
+                            <th style="width: 135px;">Data Emissão</th>
+                            <th class="text-center">Recebido?</th>
+                            <th style="width: 135px;">Data Receb.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < Model.Itens.Count; i++)
+                        {
+                            var item = Model.Itens[i];
+                            <tr>
+                                <td>
+                                    <input type="hidden" name="Itens[@i].Id" value="@item.Id" />
+                                    <div class="fw-semibold">@item.Descricao</div>
+                                    <small class="text-muted">Venc.: @(item.VencimentoDaParcela?.ToString("dd/MM/yyyy") ?? "-")</small>
+                                </td>
+                                <td class="text-end fw-bold text-success">@item.Valor.ToString("C")</td>
+                                <td class="text-center">
+                                    <input type="checkbox" class="form-check-input" name="Itens[@i].ConsiderarNoFaturamentoMei" value="true" @(item.ConsiderarNoFaturamentoMei ? "checked" : "") />
+                                </td>
+                                <td class="text-center">
+                                    <input type="checkbox" class="form-check-input chk-nfse-item" name="Itens[@i].NotaFiscalEmitida" value="true" @(item.NotaFiscalEmitida ? "checked" : "") />
+                                </td>
+                                <td>
+                                    <input type="text" class="form-control form-control-sm" name="Itens[@i].NumeroNotaFiscal" value="@item.NumeroNotaFiscal" placeholder="Ex.: 104" />
+                                </td>
+                                <td>
+                                    <input type="date" class="form-control form-control-sm inp-data-nfse" name="Itens[@i].DataEmissaoNota" value="@(item.DataEmissaoNota?.ToString("yyyy-MM-dd"))" />
+                                </td>
+                                <td class="text-center">
+                                    <input type="checkbox" class="form-check-input chk-receb-item" name="Itens[@i].RecebidoEfetivamente" value="true" @(item.RecebidoEfetivamente ? "checked" : "") />
+                                </td>
+                                <td>
+                                    <input type="date" class="form-control form-control-sm inp-data-receb" name="Itens[@i].DataRecebimentoEfetivo" value="@(item.DataRecebimentoEfetivo?.ToString("yyyy-MM-dd"))" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <hr class="my-3" />
+        <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Fechar</button>
+            @if (Model.Itens.Any())
+            {
+                <button type="submit" class="btn btn-success"><i class="bi bi-save me-1"></i> Salvar Alterações em Lote</button>
+            }
+        </div>
+    </form>
+</div>
+
+<script>
+    function marcarTodasNfse(estado) {
+        $('.chk-nfse-item').prop('checked', estado);
+        if (estado) {
+            $('.inp-data-nfse').each(function () {
+                if (!$(this).val()) $(this).val('@DateTime.Today.ToString("yyyy-MM-dd")');
+            });
+        }
+    }
+    function marcarTodosRecebidos(estado) {
+        $('.chk-receb-item').prop('checked', estado);
+        if (estado) {
+            $('.inp-data-receb').each(function () {
+                if (!$(this).val()) $(this).val('@DateTime.Today.ToString("yyyy-MM-dd")');
+            });
+        }
+    }
+</script>

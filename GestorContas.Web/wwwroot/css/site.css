@@ -292,3 +292,143 @@ body {
     display: none;
 }
 
+/* Calendário e Checklist MEI (Prefeituras) */
+.mei-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+}
+
+.mei-cal-header {
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #495057;
+    background-color: #f1f3f5;
+    padding: 5px 2px;
+    border-radius: 4px;
+}
+
+.mei-cal-day {
+    min-height: 78px;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    padding: 4px;
+    background-color: #ffffff;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.mei-cal-day:hover {
+    border-color: #0d6efd;
+    box-shadow: 0 2px 6px rgba(13, 110, 253, 0.12);
+}
+
+.mei-cal-other-month {
+    background-color: #f8f9fa;
+    opacity: 0.55;
+}
+
+.mei-cal-weekend {
+    background-color: #fcfcfd;
+}
+
+.mei-cal-today {
+    border: 2px solid #0d6efd;
+    background-color: #f4f8ff;
+}
+
+.mei-cal-selected {
+    outline: 2px solid #198754;
+    outline-offset: -1px;
+}
+
+.mei-cal-day-num {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #343a40;
+    margin-bottom: 3px;
+}
+
+.mei-cal-events {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.mei-cal-pill {
+    font-size: 0.67rem;
+    line-height: 1.2;
+    padding: 2px 4px;
+    border-radius: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mei-pill-done {
+    opacity: 0.72;
+    text-decoration: line-through;
+}
+
+.mei-cal-more {
+    font-size: 0.66rem;
+    color: #6c757d;
+    font-weight: 600;
+    padding-left: 2px;
+}
+
+.mei-chk-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid #e9ecef;
+    border-radius: 6px;
+    margin-bottom: 6px;
+    background-color: #ffffff;
+    transition: background-color 0.15s ease;
+}
+
+.mei-chk-item:hover {
+    background-color: #f8f9fa;
+}
+
+.mei-chk-done {
+    background-color: #f4fbf6;
+    border-color: #d1e7dd;
+}
+
+.mei-chk-done .mei-chk-title {
+    text-decoration: line-through;
+    color: #6c757d;
+}
+
+.mei-chk-late {
+    border-left: 3px solid #dc3545;
+}
+
+.mei-chk-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #212529;
+    cursor: pointer;
+}
+
+@media (max-width: 768px) {
+    .mei-cal-day {
+        min-height: 54px;
+    }
+    .mei-cal-pill span {
+        display: none;
+    }
+}
+
+

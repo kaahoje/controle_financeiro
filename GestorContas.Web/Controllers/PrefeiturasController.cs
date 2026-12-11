@@ -19,7 +19,7 @@ namespace GestorContas.Web.Controllers
         private bool IsAjaxRequest => Request.Headers["X-Requested-With"] == "XMLHttpRequest";
 
         // GET: Prefeituras
-        public async Task<IActionResult> Index(int? mes, int? ano, string? busca, bool? tipo)
+        public async Task<IActionResult> Index(int? mes, int? ano, string? busca, bool? tipo, int? clienteId)
         {
             var dataAtual = DateTime.Today;
             var mesSelecionado = mes ?? dataAtual.Month;
@@ -29,6 +29,8 @@ namespace GestorContas.Web.Controllers
             ViewBag.AnoSelecionado = anoSelecionado;
             ViewBag.Busca = busca;
             ViewBag.Tipo = tipo;
+            ViewBag.ClienteId = clienteId;
+            ViewBag.Clientes = await _context.Clientes.AsNoTracking().OrderBy(c => c.Nome).ToListAsync();
 
             ViewBag.Meses = Enumerable.Range(1, 12)
                 .Select(m => new { Id = m, Nome = new DateTime(2000, m, 1).ToString("MMMM") })
@@ -36,7 +38,7 @@ namespace GestorContas.Web.Controllers
             ViewBag.Anos = Enumerable.Range(DateTime.Today.Year - 10, 15).ToList();
 
             // Base query for all calculations
-            var baseQuery = _context.Prefeituras.AsNoTracking();
+            var baseQuery = _context.Prefeituras.Include(p => p.Cliente).AsNoTracking();
 
             // 1. Totalizadores Cumulativos (Até o fim do período selecionado)
             var queryTotalizador = baseQuery.AsQueryable();
@@ -90,6 +92,11 @@ namespace GestorContas.Web.Controllers
                 gridQuery = gridQuery.Where(p => p.Entrada == tipo.Value);
             }
 
+            if (clienteId.HasValue)
+            {
+                gridQuery = gridQuery.Where(p => p.ClienteId == clienteId.Value);
+            }
+
             var prefeiturasList = await gridQuery.OrderByDescending(p => p.Entrada).ThenBy(p => p.VencimentoDaParcela).ToListAsync();
 
             if (IsAjaxRequest)
@@ -99,8 +106,9 @@ namespace GestorContas.Web.Controllers
         }
 
         // GET: Prefeituras/Create
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
+            ViewBag.Clientes = await _context.Clientes.AsNoTracking().Where(c => c.Ativo).OrderBy(c => c.Nome).ToListAsync();
             if (IsAjaxRequest)
                 return PartialView();
 
@@ -110,7 +118,7 @@ namespace GestorContas.Web.Controllers
         // POST: Prefeituras/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente")] Prefeitura prefeitura)
+        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente,ClienteId")] Prefeitura prefeitura)
         {
             prefeitura.Data = DateTime.Now; // Data de auditoria: data do cadastro
             prefeitura.ConsiderarNoFaturamentoMei = prefeitura.Entrada;
@@ -128,6 +136,7 @@ namespace GestorContas.Web.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            ViewBag.Clientes = await _context.Clientes.AsNoTracking().Where(c => c.Ativo).OrderBy(c => c.Nome).ToListAsync();
             if (IsAjaxRequest)
                 return PartialView(prefeitura);
 
@@ -142,6 +151,7 @@ namespace GestorContas.Web.Controllers
             var prefeitura = await _context.Prefeituras.FindAsync(id);
             if (prefeitura == null) return NotFound();
 
+            ViewBag.Clientes = await _context.Clientes.AsNoTracking().OrderBy(c => c.Nome).ToListAsync();
             if (IsAjaxRequest)
                 return PartialView(prefeitura);
 
@@ -151,7 +161,7 @@ namespace GestorContas.Web.Controllers
         // POST: Prefeituras/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente")] Prefeitura prefeitura)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente,ClienteId")] Prefeitura prefeitura)
         {
             if (id != prefeitura.Id) return NotFound();
 
@@ -192,6 +202,7 @@ namespace GestorContas.Web.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            ViewBag.Clientes = await _context.Clientes.AsNoTracking().OrderBy(c => c.Nome).ToListAsync();
             if (IsAjaxRequest)
                 return PartialView(prefeitura);
 
@@ -243,6 +254,7 @@ namespace GestorContas.Web.Controllers
                 Descricao = original.Descricao,
                 Valor = original.Valor,
                 Entrada = original.Entrada,
+                ClienteId = original.ClienteId,
                 ConsiderarNoFaturamentoMei = original.Entrada && original.ConsiderarNoFaturamentoMei,
                 NotaFiscalEmitida = false,
                 NumeroNotaFiscal = null,
@@ -288,7 +300,7 @@ namespace GestorContas.Web.Controllers
         // POST: Prefeituras/ToggleRecebidoTodos
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ToggleRecebidoTodos(int? mes, int? ano, string? busca, bool? tipo, bool marcar)
+        public async Task<IActionResult> ToggleRecebidoTodos(int? mes, int? ano, string? busca, bool? tipo, int? clienteId, bool marcar)
         {
             var dataAtual = DateTime.Today;
             var mesSelecionado = mes ?? dataAtual.Month;
@@ -322,6 +334,11 @@ namespace GestorContas.Web.Controllers
             if (tipo.HasValue && tipo.Value == false)
             {
                 query = query.Where(p => false);
+            }
+
+            if (clienteId.HasValue)
+            {
+                query = query.Where(p => p.ClienteId == clienteId.Value);
             }
 
             var itens = await query.ToListAsync();

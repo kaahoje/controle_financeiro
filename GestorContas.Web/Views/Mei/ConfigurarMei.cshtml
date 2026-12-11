@@ -1,0 +1,89 @@
+@model GestorContas.Web.Models.Mei.MeiConfiguracao
+@using GestorContas.Web.Models.Mei
+
+<div>
+    <div class="mb-3 pb-2 border-bottom">
+        <h5 class="mb-0 fw-bold text-primary">
+            <i class="bi bi-gear-fill me-1"></i> Perfil e Parâmetros Tributários do MEI
+        </h5>
+        <small class="text-muted">Estes dados preenchem o cabeçalho oficial do Relatório Mensal (Anexo X), o teto anual e os valores padrão do DAS 2026.</small>
+    </div>
+
+    <form asp-action="ConfigurarMei" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">CNPJ</label>
+                <input asp-for="Cnpj" id="cfgCnpj" class="form-control" placeholder="00.000.000/0001-00" />
+            </div>
+            <div class="col-md-8">
+                <label class="form-label small fw-bold">Nome Empresarial / Empreendedor Individual</label>
+                <input asp-for="RazaoSocial" class="form-control" placeholder="Nome completo + CPF ou Razão Social MEI" />
+            </div>
+
+            <div class="col-md-5">
+                <label class="form-label small fw-bold">Nome Fantasia</label>
+                <input asp-for="NomeFantasia" class="form-control" placeholder="Nome comercial" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Município / UF</label>
+                <input asp-for="MunicipioUf" class="form-control" placeholder="Ex.: Aracaju - SE" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold">Inscrição Municipal</label>
+                <input asp-for="InscricaoMunicipal" class="form-control" placeholder="Opcional" />
+            </div>
+
+            <div class="col-md-5">
+                <label class="form-label small fw-bold">Tipo de Atividade (Define DAS 2026)</label>
+                <select asp-for="TipoAtividade" id="cfgTipoAtividade" class="form-select" asp-items="Html.GetEnumSelectList<TipoAtividadeMei>()"></select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold">Valor Padrão DAS (R$)</label>
+                <input type="text" name="ValorPadraoDas" id="cfgValorDas" class="form-control money-mask" value="@Model.ValorPadraoDas.ToString("N2")" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Limite Anual MEI (R$)</label>
+                <input type="text" name="LimiteAnualFaturamento" class="form-control money-mask" value="@Model.LimiteAnualFaturamento.ToString("N2")" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Data de Abertura do CNPJ</label>
+                <input asp-for="DataAberturaCnpj" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" />
+                <small class="text-muted">Usada se abriu no ano corrente (teto proporcional).</small>
+            </div>
+            <div class="col-md-8 d-flex align-items-center">
+                <div class="form-check form-switch mt-3">
+                    <input class="form-check-input" type="checkbox" asp-for="PossuiEmpregado" id="cfgPossuiEmpregado" />
+                    <label class="form-check-label fw-bold" for="cfgPossuiEmpregado">
+                        Possui Empregado Registrado (1 funcionário)?
+                        <small class="text-muted d-block fw-normal">Ativa automaticamente no checklist mensal a obrigação de eSocial MEI / DAE / FGTS Digital.</small>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <hr class="my-3" />
+        <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> Salvar Configurações</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    $(function () {
+        if ($.fn.mask) {
+            $('#cfgCnpj').mask('00.000.000/0000-00');
+        }
+        $('#cfgTipoAtividade').on('change', function () {
+            const v = parseInt($(this).val(), 10);
+            if (v === 2) $('#cfgValorDas').val('82,05');
+            else if (v === 3) $('#cfgValorDas').val('87,05');
+            else if (v === 4) $('#cfgValorDas').val('199,52');
+            else $('#cfgValorDas').val('86,05');
+        });
+    });
+</script>

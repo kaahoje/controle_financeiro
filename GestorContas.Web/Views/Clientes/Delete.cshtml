@@ -1,0 +1,27 @@
+@model GestorContas.Web.Models.Cliente
+
+@{
+    ViewData["Title"] = "Excluir Cliente";
+}
+
+<form asp-action="Delete" method="post">
+    <input type="hidden" asp-for="Id" />
+    <p>Tem certeza que deseja excluir o cliente <strong>@Model.Nome</strong>?</p>
+    @if (Model.Prefeituras.Any())
+    {
+        <div class="alert alert-warning small">
+            Existem <strong>@Model.Prefeituras.Count</strong> registro(s) de prefeituras vinculados a este cliente. Eles serão mantidos, porém sem cliente associado.
+        </div>
+    }
+    <div class="d-flex justify-content-end gap-2 mt-3">
+        <button type="submit" class="btn btn-danger">Excluir</button>
+        @if (Context.Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+        {
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        }
+        else
+        {
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+        }
+    </div>
+</form>

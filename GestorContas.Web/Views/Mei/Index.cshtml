@@ -1,0 +1,212 @@
+@model GestorContas.Web.Models.ViewModels.PainelMeiPrefeiturasViewModel
+
+@{
+    ViewData["Title"] = "Obrigações do MEI";
+}
+
+<div class="container-fluid">
+    <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+        <div class="d-flex align-items-center">
+            <div class="icon-box bg-primary-subtle text-primary rounded-3 me-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+                <i class="bi bi-briefcase-fill fs-4"></i>
+            </div>
+            <div>
+                <h2 class="h3 fw-bold text-dark mb-0">Obrigações do MEI</h2>
+                <small class="text-muted">Relatório de faturamento, guias, calendário fiscal e checklist mensal</small>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <form id="formFiltroMei" class="d-flex align-items-center gap-1" onsubmit="return false;">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="navegarMesMei(-1)" title="Mês anterior">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <select name="mes" id="meiFiltroMes" class="form-select form-select-sm" style="width: auto;">
+                    @foreach (var m in ViewBag.Meses)
+                    {
+                        <option value="@m.Id" selected="@(m.Id == ViewBag.MesSelecionado)">@m.Nome</option>
+                    }
+                </select>
+                <select name="ano" id="meiFiltroAno" class="form-select form-select-sm" style="width: auto;">
+                    @foreach (var a in ViewBag.Anos)
+                    {
+                        <option value="@a" selected="@(a == ViewBag.AnoSelecionado)">@a</option>
+                    }
+                </select>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="navegarMesMei(1)" title="Próximo mês">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="irParaHojeMei()" title="Mês atual">
+                    Hoje
+                </button>
+            </form>
+
+            <button type="button" class="btn btn-primary btn-sm shadow-sm px-3" onclick="abrirRelatorioMeiAtual()">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i> Relatório de Faturamento MEI
+            </button>
+            <a asp-controller="Mei" asp-action="ConfigurarMei" class="btn btn-outline-secondary btn-sm shadow-sm btn-modal" title="Configurar Perfil e Parâmetros do MEI" data-tamanho="modal-lg">
+                <i class="bi bi-gear me-1"></i> Configurar MEI
+            </a>
+        </div>
+    </div>
+
+    <div id="meiContainer">
+        @await Html.PartialAsync("_ConteudoMei", Model)
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let abaAtivaMei = '#tabCalendarioChecklist';
+
+        function Filtrar() {
+            const mes = $('#meiFiltroMes').val();
+            const ano = $('#meiFiltroAno').val();
+
+            $.get('/Mei', { mes: mes, ano: ano }, function (html) {
+                $('#meiContainer').html(html);
+                if (abaAtivaMei) {
+                    const tabTrigger = document.querySelector(`button[data-bs-target="${abaAtivaMei}"]`);
+                    if (tabTrigger) {
+                        bootstrap.Tab.getOrCreateInstance(tabTrigger).show();
+                    }
+                }
+            }).fail(function () {
+                showToast('Erro ao atualizar painel do MEI.', 'Erro', 'danger');
+            });
+        }
+
+        $(function () {
+            $('#meiFiltroMes, #meiFiltroAno').on('change', function () {
+                Filtrar();
+            });
+
+            $(document).on('shown.bs.tab', '#meiTabs button[data-bs-toggle="pill"]', function (e) {
+                abaAtivaMei = $(e.target).attr('data-bs-target');
+            });
+
+            @if (TempData["MensagemSucesso"] != null)
+            {
+                <text>showToast('@TempData["MensagemSucesso"]', 'Sucesso', 'success');</text>
+            }
+            @if (TempData["MensagemErro"] != null)
+            {
+                <text>showToast('@TempData["MensagemErro"]', 'Erro', 'danger');</text>
+            }
+        });
+
+        function navegarMesMei(delta) {
+            const mes = parseInt($('#meiFiltroMes').val(), 10);
+            const ano = parseInt($('#meiFiltroAno').val(), 10);
+            const dt = new Date(ano, mes - 1 + delta, 1);
+            $('#meiFiltroMes').val(dt.getMonth() + 1);
+            $('#meiFiltroAno').val(dt.getFullYear());
+            Filtrar();
+        }
+
+        function irParaHojeMei() {
+            const hoje = new Date();
+            $('#meiFiltroMes').val(hoje.getMonth() + 1);
+            $('#meiFiltroAno').val(hoje.getFullYear());
+            Filtrar();
+        }
+
+        function abrirRelatorioMeiAtual() {
+            const m = $('#meiFiltroMes').val();
+            const a = $('#meiFiltroAno').val();
+            abrirModal(`/Mei/RelatorioMei?mes=${m}&ano=${a}`, `Relatório Mensal de Receitas Brutas - ${String(m).padStart(2, '0')}/${a}`, 'modal-xl');
+        }
+
+        function toggleChecklistMei(id, concluido) {
+            $.post('/Mei/ToggleChecklistMei', { id: id, concluido: concluido }, function (resp) {
+                if (resp && resp.success) {
+                    showToast(concluido ? 'Obrigação marcada como feita!' : 'Obrigação marcada como pendente.', 'Checklist MEI', concluido ? 'success' : 'info');
+                    Filtrar();
+                }
+            }).fail(function () {
+                showToast('Erro ao atualizar checklist.', 'Erro', 'danger');
+            });
+        }
+
+        function filtrarAbaChecklist(filtro, btn) {
+            $('.btn-filtro-chk').removeClass('active');
+            $(btn).addClass('active');
+            $('.mei-chk-item').each(function () {
+                const estado = $(this).data('estado');
+                if (filtro === 'todos') $(this).show();
+                else if (filtro === 'pendentes') $(this).toggle(estado === 'pendente');
+                else if (filtro === 'concluidos') $(this).toggle(estado === 'concluido');
+            });
+        }
+
+        function adicionarItemChecklistMei(mes, ano) {
+            const titulo = $('#novaTarefaMeiTitulo').val();
+            const dia = $('#novaTarefaMeiDia').val();
+            const obs = $('#novaTarefaMeiObs').val();
+            if (!titulo || !titulo.trim()) {
+                showToast('Informe o título da obrigação.', 'Atenção', 'danger');
+                return;
+            }
+            $.post('/Mei/AdicionarItemChecklistMei', {
+                mes: mes,
+                ano: ano,
+                titulo: titulo,
+                diaVencimento: dia || null,
+                observacao: obs
+            }, function (resp) {
+                if (resp && resp.success) {
+                    showToast(resp.message, 'Checklist MEI', 'success');
+                    Filtrar();
+                } else {
+                    showToast(resp?.message || 'Erro ao adicionar obrigação.', 'Erro', 'danger');
+                }
+            });
+        }
+
+        function excluirItemChecklistMei(id) {
+            $.post('/Mei/ExcluirItemChecklistMei', { id: id }, function (resp) {
+                if (resp && resp.success) {
+                    showToast('Tarefa removida.', 'Checklist MEI', 'info');
+                    Filtrar();
+                }
+            });
+        }
+
+        function selecionarDiaCalendarioMei(el) {
+            const $el = $(el);
+            const dataStr = $el.data('date');
+            let eventos = $el.data('eventos');
+            if (typeof eventos === 'string') {
+                try { eventos = JSON.parse(eventos); } catch { eventos = []; }
+            }
+            $('.mei-cal-day').removeClass('mei-cal-selected');
+            $el.addClass('mei-cal-selected');
+
+            const $painel = $('#detalheDiaCalendarioMei');
+            const $lista = $('#detalheDiaLista');
+            $('#detalheDiaTitulo').text('Eventos e Obrigações em ' + dataStr);
+            $lista.empty();
+
+            if (!eventos || eventos.length === 0) {
+                $lista.append('<div class="small text-muted">Nenhum evento ou obrigação nesta data.</div>');
+            } else {
+                eventos.forEach(function (ev) {
+                    const btnHtml = ev.AcaoModalUrl
+                        ? `<a href="${ev.AcaoModalUrl}" class="btn btn-xs btn-outline-primary py-0 px-2 btn-modal" title="${ev.AcaoModalTitulo || ev.Titulo}" data-tamanho="${ev.AcaoModalTamanho || 'modal-lg'}">Abrir</a>`
+                        : '';
+                    $lista.append(`
+                        <div class="d-flex justify-content-between align-items-center bg-white p-2 rounded border">
+                            <div>
+                                <span class="badge bg-${ev.CorBadge} me-1"><i class="bi ${ev.Icone}"></i></span>
+                                <strong class="small">${ev.Titulo}</strong>
+                                <span class="small text-muted ms-1">${ev.Subtitulo || ''}</span>
+                            </div>
+                            ${btnHtml}
+                        </div>
+                    `);
+                });
+            }
+            $painel.removeClass('d-none');
+        }
+    </script>
+}

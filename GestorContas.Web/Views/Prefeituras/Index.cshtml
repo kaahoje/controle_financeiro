@@ -19,6 +19,9 @@
                 <a asp-action="Create" class="btn btn-primary shadow-sm px-3 btn-modal" title="Novo Registro">
                     <i class="bi bi-plus-lg me-1"></i> Novo Registro
                 </a>
+                <a asp-controller="Clientes" asp-action="Index" class="btn btn-outline-primary shadow-sm px-3" title="Gerenciar Clientes">
+                    <i class="bi bi-people-fill me-1"></i> Clientes
+                </a>
             </div>
         </div>
     </div>
@@ -32,7 +35,20 @@
         <div class="card-body">
             <form id="formFiltro" method="get">
                 <div class="row g-3">
-                    <div class="col-md-3">
+                    <div class="col-md-2">
+                        <label class="form-label fw-bold">Cliente</label>
+                        <select name="clienteId" class="form-select">
+                            <option value="">Todos</option>
+                            @if (ViewBag.Clientes != null)
+                            {
+                                foreach (var cli in ViewBag.Clientes)
+                                {
+                                    <option value="@cli.Id" selected="@(ViewBag.ClienteId != null && (int)ViewBag.ClienteId == cli.Id)">@cli.Nome</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-2">
                         <label class="form-label fw-bold">Descrição</label>
                         <input type="text" name="busca" class="form-control" placeholder="Buscar por descrição..." value="@ViewBag.Busca" />
                     </div>
@@ -64,7 +80,7 @@
                             <option value="false" selected="@(ViewBag.Tipo == false)">Pagamento</option>
                         </select>
                     </div>
-                    <div class="col-md-3 d-flex align-items-end">
+                    <div class="col-md-2 d-flex align-items-end">
                         <button type="button" class="btn btn-primary me-2" onclick="Filtrar()">
                             <i class="bi bi-search"></i> Filtrar
                         </button>

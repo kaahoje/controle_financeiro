@@ -1,0 +1,446 @@
+@model GestorContas.Web.Models.ViewModels.PainelMeiPrefeiturasViewModel
+@using GestorContas.Web.Models.Mei
+@using GestorContas.Web.Models.ViewModels
+
+@{
+    var corBarraTeto = Model.NivelAlertaTeto switch
+    {
+        NivelAlertaTetoMei.DesenquadramentoRetroativo => "bg-danger",
+        NivelAlertaTetoMei.ExcessoAte20 => "bg-danger",
+        NivelAlertaTetoMei.Atencao80 => "bg-warning",
+        _ => "bg-success"
+    };
+    var larguraBarraTeto = Math.Min(100m, Model.PercentualUsoTeto).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    var larguraChecklist = Model.PercentualChecklist.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    var diasSemana = new[] { "Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb" };
+
+    var valorFaturamentoMes = Model.RelatorioMesAtual != null && Model.RelatorioMesAtual.TotalGeral > 0
+        ? Model.RelatorioMesAtual.TotalGeral
+        : Model.TotalPrefeiturasMeiMes;
+}
+
+<!-- 3 Cards Simples de Resumo -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100 border-0">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-bold text-muted text-uppercase">Checklist (@Model.NomeMesCalendario/@Model.AnoCalendario)</span>
+                    <span class="badge bg-success-subtle text-success">@Model.ConcluidosChecklist/@Model.TotalChecklist</span>
+                </div>
+                <div class="progress mb-2" style="height: 8px;">
+                    <div class="progress-bar bg-success" role="progressbar" style="width: @(larguraChecklist)%"></div>
+                </div>
+                <div class="small text-muted">
+                    <strong class="text-dark">@Model.PendentesChecklist</strong> pendente(s)
+                    @if (Model.AtrasadosChecklist > 0)
+                    {
+                        <span class="text-danger fw-bold ms-1">• @Model.AtrasadosChecklist atrasado(s)</span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100 border-0">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="small fw-bold text-muted text-uppercase">Faturamento do Mês</span>
+                    @if (Model.RelatorioMesAtual?.Status == StatusRelatorioMei.ConcluidoAssinado)
+                    {
+                        <span class="badge bg-success">Relatório Assinado</span>
+                    }
+                    else if (Model.RelatorioMesAtual != null)
+                    {
+                        <span class="badge bg-warning text-dark">Rascunho</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">Previsto (Prefeituras)</span>
+                    }
+                </div>
+                <h4 class="fw-bold text-primary mb-2">@valorFaturamentoMes.ToString("C")</h4>
+                <a href="/Mei/RelatorioMei?mes=@Model.MesCalendario&ano=@Model.AnoCalendario"
+                   class="btn btn-sm btn-outline-primary btn-modal py-0 px-2"
+                   title="Relatório Mensal de Receitas Brutas - @Model.MesCalendario.ToString("D2")/@Model.AnoCalendario"
+                   data-tamanho="modal-xl">
+                    <i class="bi bi-file-earmark-spreadsheet me-1"></i> Abrir Relatório
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100 border-0">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-bold text-muted text-uppercase">Teto Anual MEI (@Model.AnoReferenciaTeto)</span>
+                    <span class="small fw-bold">@Model.PercentualUsoTeto.ToString("0.0")%</span>
+                </div>
+                <div class="progress mb-2" style="height: 8px;">
+                    <div class="progress-bar @corBarraTeto" role="progressbar" style="width: @(larguraBarraTeto)%"></div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center small">
+                    <span class="text-muted">@Model.FaturamentoConsideradoTeto.ToString("C") / @Model.LimiteAnualAplicavel.ToString("C")</span>
+                    <a href="/Mei/ResumoAnualMei?ano=@Model.AnoReferenciaTeto"
+                       class="text-decoration-none fw-semibold btn-modal"
+                       title="Resumo Anual MEI e Apoio IRPF (@Model.AnoReferenciaTeto)"
+                       data-tamanho="modal-xl">
+                        12 Meses / IRPF
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Abas Principais -->
+<ul class="nav nav-pills mb-3 gap-2" id="meiTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabCalendarioChecklist" type="button" role="tab">
+            <i class="bi bi-calendar3 me-1"></i> Calendário e Checklist
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabFormulariosGuias" type="button" role="tab">
+            <i class="bi bi-ui-checks-grid me-1"></i> Formulários e Obrigações
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- Aba 1: Calendário e Checklist -->
+    <div class="tab-pane fade show active" id="tabCalendarioChecklist" role="tabpanel">
+        <div class="row g-3">
+            <!-- Calendário -->
+            <div class="col-xl-7">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+                        <span class="fw-bold text-dark">
+                            <i class="bi bi-calendar-event text-primary me-1"></i>
+                            @Model.NomeMesCalendario / @Model.AnoCalendario
+                        </span>
+                        <small class="text-muted">Clique em um dia para ver os detalhes</small>
+                    </div>
+                    <div class="card-body p-2">
+                        <div class="mei-calendar-grid">
+                            @foreach (var ds in diasSemana)
+                            {
+                                <div class="mei-cal-header">@ds</div>
+                            }
+                            @foreach (var semana in Model.SemanasCalendario)
+                            {
+                                @foreach (var dia in semana)
+                                {
+                                    var classesDia = "mei-cal-day";
+                                    if (!dia.PertenceAoMes) classesDia += " mei-cal-other-month";
+                                    if (dia.EhHoje) classesDia += " mei-cal-today";
+                                    if (dia.EhFimDeSemana) classesDia += " mei-cal-weekend";
+
+                                    var eventosJson = System.Text.Json.JsonSerializer.Serialize(dia.Eventos.Select(e => new {
+                                        e.Tipo, e.Titulo, e.Subtitulo, e.CorBadge, e.Icone, e.Concluido, e.AcaoModalUrl, e.AcaoModalTitulo, e.AcaoModalTamanho
+                                    }));
+
+                                    <div class="@classesDia" data-date="@dia.Data.ToString("dd/MM/yyyy")" data-eventos='@Html.Raw(eventosJson)' onclick="selecionarDiaCalendarioMei(this)">
+                                        <div class="mei-cal-day-num">
+                                            <span>@dia.Data.Day</span>
+                                            @if (dia.EhHoje)
+                                            {
+                                                <span class="badge bg-primary" style="font-size: 0.6rem; padding: 1px 4px;">Hoje</span>
+                                            }
+                                        </div>
+                                        <div class="mei-cal-events">
+                                            @foreach (var ev in dia.Eventos.Take(3))
+                                            {
+                                                <div class="mei-cal-pill bg-@ev.CorBadge-subtle text-@(ev.CorBadge == "warning" ? "dark" : ev.CorBadge) border border-@ev.CorBadge-subtle @(ev.Concluido ? "mei-pill-done" : "")"
+                                                     title="@ev.Titulo - @ev.Subtitulo">
+                                                    <i class="bi @ev.Icone me-1"></i><span>@ev.Titulo</span>
+                                                </div>
+                                            }
+                                            @if (dia.Eventos.Count > 3)
+                                            {
+                                                <div class="mei-cal-more">+@(dia.Eventos.Count - 3) mais...</div>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            }
+                        </div>
+
+                        <div id="detalheDiaCalendarioMei" class="mt-2 p-2 rounded bg-light border d-none">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong class="small text-primary" id="detalheDiaTitulo">Eventos do dia</strong>
+                                <button type="button" class="btn-close btn-sm" style="font-size: 0.65rem;" onclick="$('#detalheDiaCalendarioMei').addClass('d-none')"></button>
+                            </div>
+                            <div id="detalheDiaLista" class="d-flex flex-column gap-1"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Checklist Mensal -->
+            <div class="col-xl-5">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span class="fw-bold text-dark">
+                            <i class="bi bi-check2-square text-success me-1"></i>
+                            Checklist Mensal
+                        </span>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-outline-secondary active btn-filtro-chk" onclick="filtrarAbaChecklist('todos', this)">Todas (@Model.TotalChecklist)</button>
+                            <button type="button" class="btn btn-outline-warning text-dark btn-filtro-chk" onclick="filtrarAbaChecklist('pendentes', this)">Falta (@Model.PendentesChecklist)</button>
+                            <button type="button" class="btn btn-outline-success btn-filtro-chk" onclick="filtrarAbaChecklist('concluidos', this)">Feito (@Model.ConcluidosChecklist)</button>
+                        </div>
+                    </div>
+                    <div class="card-body p-2 d-flex flex-column">
+                        <div class="mei-checklist-scroll flex-grow-1" style="max-height: 460px; overflow-y: auto;">
+                            @foreach (var item in Model.ItensChecklist)
+                            {
+                                var estadoAttr = item.Concluido ? "concluido" : "pendente";
+                                <div class="mei-chk-item @(item.Concluido ? "mei-chk-done" : (item.Atrasado ? "mei-chk-late" : ""))" data-estado="@estadoAttr">
+                                    <div class="form-check m-0 pt-1">
+                                        <input class="form-check-input mei-chk-box" type="checkbox"
+                                               id="chkMei_@item.Id"
+                                               @(item.Concluido ? "checked" : "")
+                                               onchange="toggleChecklistMei(@item.Id, this.checked)" />
+                                    </div>
+                                    <div class="flex-grow-1 min-w-0">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-1">
+                                            <label class="mei-chk-title mb-0" for="chkMei_@item.Id">@item.Titulo</label>
+                                            @if (item.DataLimiteCalculada.HasValue)
+                                            {
+                                                var badgePrazo = item.Concluido ? "bg-success-subtle text-success" : (item.Atrasado ? "bg-danger text-white" : "bg-secondary-subtle text-dark");
+                                                <span class="badge @badgePrazo" style="font-size: 0.7rem;">
+                                                    @(item.Concluido ? "Feito" : (item.Atrasado ? $"Atrasado ({item.DataLimiteCalculada.Value:dd/MM})" : $"Até {item.DataLimiteCalculada.Value:dd/MM}"))
+                                                </span>
+                                            }
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(item.Descricao))
+                                        {
+                                            <div class="small text-muted lh-sm mt-1">@item.Descricao</div>
+                                        }
+                                        <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                                            @if (!string.IsNullOrWhiteSpace(item.TextoStatusAutomatico))
+                                            {
+                                                <span class="badge bg-light text-dark border" style="font-size: 0.7rem;">@item.TextoStatusAutomatico</span>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(item.AcaoModalUrl))
+                                            {
+                                                <a href="@item.AcaoModalUrl"
+                                                   class="btn btn-xs btn-outline-primary py-0 px-2 btn-modal"
+                                                   title="@item.AcaoModalTitulo"
+                                                   data-tamanho="@item.AcaoModalTamanho"
+                                                   style="font-size: 0.75rem;">
+                                                    <i class="bi bi-pencil-square me-1"></i> Abrir
+                                                </a>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(item.LinkExterno))
+                                            {
+                                                <a href="@item.LinkExterno" target="_blank" class="btn btn-xs btn-outline-dark py-0 px-2" style="font-size: 0.75rem;">
+                                                    <i class="bi bi-box-arrow-up-right me-1"></i> Portal
+                                                </a>
+                                            }
+                                            @if (item.Personalizado)
+                                            {
+                                                <button type="button" class="btn btn-xs btn-outline-danger py-0 px-2" style="font-size: 0.75rem;" onclick="excluirItemChecklistMei(@item.Id)">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="mt-2 pt-2 border-top">
+                            <button class="btn btn-sm btn-outline-secondary w-100" type="button" data-bs-toggle="collapse" data-bs-target="#collapseNovaTarefaMei">
+                                <i class="bi bi-plus-circle me-1"></i> Adicionar Obrigação em @Model.NomeMesCalendario/@Model.AnoCalendario
+                            </button>
+                            <div class="collapse mt-2" id="collapseNovaTarefaMei">
+                                <div class="p-2 rounded bg-light border">
+                                    <div class="row g-2">
+                                        <div class="col-8">
+                                            <input type="text" id="novaTarefaMeiTitulo" class="form-control form-control-sm" placeholder="Ex.: Enviar CND para Prefeitura" />
+                                        </div>
+                                        <div class="col-4">
+                                            <input type="number" id="novaTarefaMeiDia" class="form-control form-control-sm" min="1" max="31" placeholder="Dia (1-31)" />
+                                        </div>
+                                        <div class="col-12">
+                                            <input type="text" id="novaTarefaMeiObs" class="form-control form-control-sm" placeholder="Observação opcional" />
+                                        </div>
+                                        <div class="col-12 text-end">
+                                            <button type="button" class="btn btn-sm btn-success" onclick="adicionarItemChecklistMei(@Model.MesCalendario, @Model.AnoCalendario)">
+                                                <i class="bi bi-check-lg me-1"></i> Adicionar
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Aba 2: Formulários e Obrigações -->
+    <div class="tab-pane fade" id="tabFormulariosGuias" role="tabpanel">
+        <div class="row g-3">
+            <!-- 1. Relatório Mensal de Receitas Brutas -->
+            <div class="col-md-6 col-xl-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0"><i class="bi bi-file-earmark-spreadsheet text-primary me-1"></i> Relatório Mensal (Anexo X)</h6>
+                            <span class="badge @(Model.RelatorioMesAtual?.Status == StatusRelatorioMei.ConcluidoAssinado ? "bg-success" : "bg-warning text-dark")">
+                                @(Model.RelatorioMesAtual == null ? "Pendente" : (Model.RelatorioMesAtual.Status == StatusRelatorioMei.ConcluidoAssinado ? "Assinado" : "Rascunho"))
+                            </span>
+                        </div>
+                        <p class="small text-muted flex-grow-1">
+                            Apuração mensal obrigatória das receitas brutas (Comércio, Indústria e Serviços) com guarda por 5 anos.
+                        </p>
+                        <div class="d-flex gap-2">
+                            <a href="/Mei/RelatorioMei?mes=@Model.MesCalendario&ano=@Model.AnoCalendario"
+                               class="btn btn-sm btn-primary btn-modal flex-grow-1"
+                               title="Relatório Mensal de Receitas Brutas - @Model.MesCalendario.ToString("D2")/@Model.AnoCalendario"
+                               data-tamanho="modal-xl">
+                                Preencher
+                            </a>
+                            <a href="/Mei/ImprimirRelatorioMei?mes=@Model.MesCalendario&ano=@Model.AnoCalendario" target="_blank" class="btn btn-sm btn-outline-dark">
+                                <i class="bi bi-printer"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. NFS-e das Prefeituras -->
+            <div class="col-md-6 col-xl-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0"><i class="bi bi-receipt text-success me-1"></i> NFS-e das Prefeituras</h6>
+                            <span class="badge @(Model.QtdPrefeiturasMeiMes > 0 && Model.QtdNotasEmitidasMes == Model.QtdPrefeiturasMeiMes ? "bg-success" : "bg-warning text-dark")">
+                                @Model.QtdNotasEmitidasMes/@Model.QtdPrefeiturasMeiMes emitida(s)
+                            </span>
+                        </div>
+                        <p class="small text-muted flex-grow-1">
+                            Controle em lote da emissão de NFS-e (obrigatória para PJ/Prefeituras), número da nota e recebimento efetivo.
+                        </p>
+                        <a href="/Mei/NotasFiscaisMes?mes=@Model.MesCalendario&ano=@Model.AnoCalendario"
+                           class="btn btn-sm btn-outline-success btn-modal"
+                           title="Controle de NFS-e e Recebimentos - @Model.MesCalendario.ToString("D2")/@Model.AnoCalendario"
+                           data-tamanho="modal-xl">
+                            Gerenciar NFS-e do Mês
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Guia Mensal DAS-MEI -->
+            <div class="col-md-6 col-xl-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0"><i class="bi bi-receipt-cutoff text-info me-1"></i> Guia Mensal DAS-MEI</h6>
+                            <span class="badge @(Model.DasVencendoNoMes?.Pago == true ? "bg-success" : "bg-danger")">
+                                @(Model.DasVencendoNoMes?.Pago == true ? "Pago" : $"Vence {Model.DataVencimentoDasNoMes:dd/MM}")
+                            </span>
+                        </div>
+                        <p class="small text-muted flex-grow-1">
+                            Competência @Model.MesCompetenciaDasNoMes.ToString("D2")/@Model.AnoCompetenciaDasNoMes (INSS + ISS/ICMS). Garante cobertura previdenciária e regularidade.
+                        </p>
+                        <a href="/Mei/DasMei?mesCompetencia=@Model.MesCompetenciaDasNoMes&anoCompetencia=@Model.AnoCompetenciaDasNoMes"
+                           class="btn btn-sm btn-outline-primary btn-modal"
+                           title="Guia Mensal DAS-MEI - Comp. @Model.MesCompetenciaDasNoMes.ToString("D2")/@Model.AnoCompetenciaDasNoMes"
+                           data-tamanho="modal-lg">
+                            Registrar / Ver DAS
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Certidões Negativas -->
+            <div class="col-md-6 col-xl-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0"><i class="bi bi-shield-check text-dark me-1"></i> Certidões Negativas (CNDs)</h6>
+                            @if (Model.CertidoesVencidasCount > 0)
+                            {
+                                <span class="badge bg-danger">@Model.CertidoesVencidasCount vencida(s)</span>
+                            }
+                            else if (Model.CertidoesVencendoCount > 0)
+                            {
+                                <span class="badge bg-warning text-dark">@Model.CertidoesVencendoCount vencendo</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">Em dia</span>
+                            }
+                        </div>
+                        <p class="small text-muted flex-grow-1">
+                            CND Federal/PGFN, CRF-FGTS (30 dias), CNDT, Estadual, Municipal e CCMEI exigidas pelas prefeituras.
+                        </p>
+                        <a href="/Mei/CertidoesMei"
+                           class="btn btn-sm btn-outline-dark btn-modal"
+                           title="Certidões Negativas e Regularidade Fiscal MEI"
+                           data-tamanho="modal-xl">
+                            Gerenciar Certidões
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. Declaração Anual DASN-SIMEI & IRPF -->
+            <div class="col-md-6 col-xl-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="fw-bold mb-0"><i class="bi bi-send-check text-primary me-1"></i> DASN-SIMEI & IRPF</h6>
+                            <span class="badge @(Model.DeclaracaoAnualPendente ? "bg-warning text-dark" : "bg-success")">
+                                @(Model.DeclaracaoAnualPendente ? $"{Model.AnoDeclaracaoPendente} Pendente" : $"{Model.AnoDeclaracaoPendente} Transmitida")
+                            </span>
+                        </div>
+                        <p class="small text-muted flex-grow-1">
+                            Declaração Anual (até 31/05), consolidação dos 12 meses e cálculo de parcela isenta (32%/8%) para IRPF.
+                        </p>
+                        <div class="d-flex gap-2">
+                            <a href="/Mei/DeclaracaoAnualMei?anoCalendario=@Model.AnoDeclaracaoPendente"
+                               class="btn btn-sm btn-outline-primary btn-modal flex-grow-1"
+                               title="Declaração Anual DASN-SIMEI (@Model.AnoDeclaracaoPendente)"
+                               data-tamanho="modal-xl">
+                                DASN-SIMEI
+                            </a>
+                            <a href="/Mei/ResumoAnualMei?ano=@Model.AnoReferenciaTeto"
+                               class="btn btn-sm btn-outline-secondary btn-modal"
+                               title="Resumo Anual MEI e Apoio IRPF (@Model.AnoReferenciaTeto)"
+                               data-tamanho="modal-xl">
+                                12 Meses
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. Portais Oficiais (DTE, DET, NFS-e, PGMEI) -->
+            <div class="col-md-6 col-xl-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body d-flex flex-column">
+                        <h6 class="fw-bold mb-2"><i class="bi bi-globe2 text-secondary me-1"></i> Portais & Comunicações</h6>
+                        <p class="small text-muted flex-grow-1">
+                            Acesso rápido ao e-CAC (DTE / DTE-SN), DET Trabalhista, Emissor Nacional de NFS-e e PGMEI.
+                        </p>
+                        <div class="d-flex flex-wrap gap-1">
+                            <a href="https://cav.receita.fazenda.gov.br/" target="_blank" class="btn btn-xs btn-outline-dark">e-CAC (DTE)</a>
+                            <a href="https://det.sit.trabalho.gov.br/" target="_blank" class="btn btn-xs btn-outline-dark">DET</a>
+                            <a href="https://www.nfse.gov.br/EmissorNacional" target="_blank" class="btn btn-xs btn-outline-dark">NFS-e</a>
+                            <a href="https://www8.receita.fazenda.gov.br/SimplesNacional/Aplicacoes/ATSPO/pgmei.app/Identificacao" target="_blank" class="btn btn-xs btn-outline-dark">PGMEI</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,225 @@
+@model GestorContas.Web.Models.ViewModels.RelatorioMeiImprimirViewModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Relatório Mensal das Receitas Brutas - @Model.Relatorio.Mes.ToString("D2")/@Model.Relatorio.Ano</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <style>
+        body {
+            background: #f4f6f9;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 12px;
+            color: #111;
+        }
+        .folha-a4 {
+            max-width: 820px;
+            margin: 20px auto;
+            background: #fff;
+            padding: 28px 34px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+        }
+        .titulo-oficial {
+            text-align: center;
+            font-weight: bold;
+            font-size: 15px;
+            border: 1.5px solid #000;
+            padding: 8px;
+            background: #f8f9fa;
+            margin-bottom: 12px;
+        }
+        .tabela-oficial {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+        }
+        .tabela-oficial th, .tabela-oficial td {
+            border: 1px solid #222;
+            padding: 6px 8px;
+        }
+        .tabela-oficial th {
+            background: #e9ecef;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+        .valor-col {
+            width: 170px;
+            text-align: right;
+            font-weight: 600;
+        }
+        .total-row td {
+            background: #f1f3f5;
+            font-weight: bold;
+        }
+        .total-geral td {
+            background: #e2e8f0;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        @@media print {
+            body { background: #fff; margin: 0; }
+            .folha-a4 { box-shadow: none; margin: 0; padding: 12px; max-width: 100%; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container text-center mt-3 no-print">
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
+            Imprimir / Salvar em PDF
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm ms-2" onclick="window.close()">
+            Fechar
+        </button>
+    </div>
+
+    <div class="folha-a4">
+        <div class="titulo-oficial">
+            RELATÓRIO MENSAL DAS RECEITAS BRUTAS<br />
+            <small class="fw-normal">(Anexo X da Resolução CGSN nº 140, de 22 de maio de 2018)</small>
+        </div>
+
+        <table class="tabela-oficial">
+            <tr>
+                <td style="width: 35%;"><strong>CNPJ:</strong> @(string.IsNullOrWhiteSpace(Model.Configuracao.Cnpj) ? "___________________________" : Model.Configuracao.Cnpj)</td>
+                <td><strong>Empreendedor Individual:</strong> @(string.IsNullOrWhiteSpace(Model.Configuracao.RazaoSocial) ? "________________________________________________" : Model.Configuracao.RazaoSocial)</td>
+            </tr>
+            <tr>
+                <td><strong>Período de Apuração:</strong> @Model.NomeMes / @Model.Relatorio.Ano</td>
+                <td><strong>Município / UF:</strong> @(string.IsNullOrWhiteSpace(Model.Configuracao.MunicipioUf) ? "___________________________" : Model.Configuracao.MunicipioUf)</td>
+            </tr>
+        </table>
+
+        <table class="tabela-oficial">
+            <thead>
+                <tr>
+                    <th colspan="2">RECEITA BRUTA MENSAL – REVENDA DE MERCADORIAS (COMÉRCIO)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>I – Revenda de mercadorias com dispensa de emissão de documento fiscal</td>
+                    <td class="valor-col">@Model.Relatorio.ComercioSemNota.ToString("C")</td>
+                </tr>
+                <tr>
+                    <td>II – Revenda de mercadorias com documento fiscal emitido</td>
+                    <td class="valor-col">@Model.Relatorio.ComercioComNota.ToString("C")</td>
+                </tr>
+                <tr class="total-row">
+                    <td>III – Total das receitas com revenda de mercadorias (I + II)</td>
+                    <td class="valor-col">@Model.Relatorio.TotalComercio.ToString("C")</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="tabela-oficial">
+            <thead>
+                <tr>
+                    <th colspan="2">RECEITA BRUTA MENSAL – VENDA DE PRODUTOS INDUSTRIALIZADOS (INDÚSTRIA)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>IV – Venda de produtos industrializados com dispensa de emissão de documento fiscal</td>
+                    <td class="valor-col">@Model.Relatorio.IndustriaSemNota.ToString("C")</td>
+                </tr>
+                <tr>
+                    <td>V – Venda de produtos industrializados com documento fiscal emitido</td>
+                    <td class="valor-col">@Model.Relatorio.IndustriaComNota.ToString("C")</td>
+                </tr>
+                <tr class="total-row">
+                    <td>VI – Total das receitas com venda de produtos industrializados (IV + V)</td>
+                    <td class="valor-col">@Model.Relatorio.TotalIndustria.ToString("C")</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="tabela-oficial">
+            <thead>
+                <tr>
+                    <th colspan="2">RECEITA BRUTA MENSAL – PRESTAÇÃO DE SERVIÇOS</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>VII – Receita com prestação de serviços com dispensa de emissão de documento fiscal</td>
+                    <td class="valor-col">@Model.Relatorio.ServicosSemNota.ToString("C")</td>
+                </tr>
+                <tr>
+                    <td>VIII – Receita com prestação de serviços com documento fiscal emitido</td>
+                    <td class="valor-col">@Model.Relatorio.ServicosComNota.ToString("C")</td>
+                </tr>
+                <tr class="total-row">
+                    <td>IX – Total das receitas com prestação de serviços (VII + VIII)</td>
+                    <td class="valor-col">@Model.Relatorio.TotalServicos.ToString("C")</td>
+                </tr>
+                <tr class="total-geral">
+                    <td>X – TOTAL GERAL DAS RECEITAS BRUTAS NO MÊS (III + VI + IX)</td>
+                    <td class="valor-col">@Model.Relatorio.TotalGeral.ToString("C")</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="tabela-oficial">
+            <tr>
+                <td>
+                    <strong>Documentos anexados (obrigatório guardar por 5 anos):</strong><br />
+                    [ @(Model.Relatorio.NotasComprasAnexadas ? "X" : " ") ] Notas fiscais de compras de mercadorias e serviços tomados no período.<br />
+                    [ @(Model.Relatorio.NotasVendasServicosAnexadas ? "X" : " ") ] Notas fiscais de vendas / prestações de serviços (NFS-e) emitidas no período.
+                </td>
+            </tr>
+        </table>
+
+        <div class="row mt-4 pt-2">
+            <div class="col-6">
+                <strong>Local e Data:</strong><br />
+                @(string.IsNullOrWhiteSpace(Model.Relatorio.LocalAssinatura) ? "____________________" : Model.Relatorio.LocalAssinatura),
+                @((Model.Relatorio.DataPreenchimento ?? DateTime.Today).ToString("dd/MM/yyyy"))
+            </div>
+            <div class="col-6 text-center">
+                <div style="border-top: 1px solid #000; margin-top: 26px; padding-top: 4px;">
+                    Assinatura do Empresário (MEI)
+                </div>
+            </div>
+        </div>
+
+        @if (Model.RecebimentosDoMes.Any())
+        {
+            <div class="mt-4 pt-3 border-top">
+                <h6 class="fw-bold mb-2">Demonstrativo Auxiliar: Recebimentos de Prefeituras / Clientes na Competência</h6>
+                <table class="tabela-oficial">
+                    <thead>
+                        <tr>
+                            <th>Vencimento</th>
+                            <th>Descrição / Prefeitura</th>
+                            <th>NFS-e</th>
+                            <th>Recebido?</th>
+                            <th class="text-end">Valor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.RecebimentosDoMes)
+                        {
+                            <tr>
+                                <td>@(item.VencimentoDaParcela?.ToString("dd/MM/yyyy") ?? "-")</td>
+                                <td>@item.Descricao</td>
+                                <td>@(item.NotaFiscalEmitida ? (string.IsNullOrWhiteSpace(item.NumeroNotaFiscal) ? "Emitida" : $"Nº {item.NumeroNotaFiscal}") : "Pendente")</td>
+                                <td>@(item.RecebidoEfetivamente ? $"Sim ({item.DataRecebimentoEfetivo?.ToString("dd/MM") ?? "OK"})" : "A receber")</td>
+                                <td class="text-end">@((item.Valor ?? 0m).ToString("C"))</td>
+                            </tr>
+                        }
+                        <tr class="total-row">
+                            <td colspan="4" class="text-end">Total dos Recebimentos MEI no Mês:</td>
+                            <td class="text-end">@Model.RecebimentosDoMes.Sum(x => x.Valor ?? 0m).ToString("C")</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</body>
+</html>

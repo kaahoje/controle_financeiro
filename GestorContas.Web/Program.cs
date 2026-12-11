@@ -14,6 +14,7 @@ builder.Services.AddDbContext<GestorContas.Web.Data.AppDbContext>(options =>
 builder.Services.AddScoped<GestorContas.Web.Services.Conciliacao.IConciliacaoExtratoStrategy, GestorContas.Web.Services.Conciliacao.MatchExatoConciliacaoStrategy>();
 builder.Services.AddScoped<GestorContas.Web.Services.Conciliacao.IConciliacaoBancariaService, GestorContas.Web.Services.Conciliacao.ConciliacaoBancariaService>();
 builder.Services.AddScoped<GestorContas.Web.Services.Diagnostico.IDiagnosticoFinanceiroService, GestorContas.Web.Services.Diagnostico.DiagnosticoFinanceiroService>();
+builder.Services.AddScoped<GestorContas.Web.Services.Mei.IMeiObrigacoesService, GestorContas.Web.Services.Mei.MeiObrigacoesService>();
 
 // Add session support
 builder.Services.AddSession(options =>
@@ -73,6 +74,211 @@ using (var scope = app.Services.CreateScope())
             context.Database.ExecuteSqlRaw(@"
                 ALTER TABLE Contas ADD COLUMN ConsiderarNoDiagnostico INTEGER NOT NULL DEFAULT 1;
             ");
+        }
+
+        // Tabela de Clientes para vínculo com Prefeituras
+        context.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS Clientes (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Nome TEXT NOT NULL,
+                Ativo INTEGER NOT NULL DEFAULT 1,
+                DataCadastro TEXT NOT NULL
+            );
+        ");
+
+        // Novas colunas em Prefeituras para vínculo com faturamento MEI, NFS-e, recebimento efetivo e cliente
+        var colunasPrefeituras = new (string Nome, string Definicao)[]
+        {
+            ("ConsiderarNoFaturamentoMei", "INTEGER NOT NULL DEFAULT 1"),
+            ("NotaFiscalEmitida", "INTEGER NOT NULL DEFAULT 0"),
+            ("NumeroNotaFiscal", "TEXT NULL"),
+            ("DataEmissaoNota", "TEXT NULL"),
+            ("RecebidoEfetivamente", "INTEGER NOT NULL DEFAULT 0"),
+            ("DataRecebimentoEfetivo", "TEXT NULL"),
+            ("ClienteId", "INTEGER NULL")
+        };
+
+        foreach (var (nomeCol, defCol) in colunasPrefeituras)
+        {
+            try
+            {
+                context.Database.ExecuteSqlRaw($"SELECT {nomeCol} FROM Prefeituras LIMIT 1;");
+            }
+            catch
+            {
+                context.Database.ExecuteSqlRaw($"ALTER TABLE Prefeituras ADD COLUMN {nomeCol} {defCol};");
+            }
+        }
+
+        // Tabelas do módulo MEI (criação idempotente para bases SQLite já existentes)
+        context.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS MeiConfiguracoes (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Cnpj TEXT NULL,
+                RazaoSocial TEXT NULL,
+                NomeFantasia TEXT NULL,
+                MunicipioUf TEXT NULL,
+                InscricaoMunicipal TEXT NULL,
+                TipoAtividade INTEGER NOT NULL DEFAULT 1,
+                LimiteAnualFaturamento TEXT NOT NULL DEFAULT '81000',
+                ValorPadraoDas TEXT NOT NULL DEFAULT '86.05',
+                PossuiEmpregado INTEGER NOT NULL DEFAULT 0,
+                DataAberturaCnpj TEXT NULL,
+                DataAtualizacao TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS MeiRelatoriosMensais (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Mes INTEGER NOT NULL,
+                Ano INTEGER NOT NULL,
+                ComercioSemNota TEXT NOT NULL DEFAULT '0',
+                ComercioComNota TEXT NOT NULL DEFAULT '0',
+                IndustriaSemNota TEXT NOT NULL DEFAULT '0',
+                IndustriaComNota TEXT NOT NULL DEFAULT '0',
+                ServicosSemNota TEXT NOT NULL DEFAULT '0',
+                ServicosComNota TEXT NOT NULL DEFAULT '0',
+                LocalAssinatura TEXT NULL,
+                DataPreenchimento TEXT NULL,
+                NotasComprasAnexadas INTEGER NOT NULL DEFAULT 0,
+                NotasVendasServicosAnexadas INTEGER NOT NULL DEFAULT 0,
+                TotalDespesasComprovadasMes TEXT NOT NULL DEFAULT '0',
+                Status INTEGER NOT NULL DEFAULT 0,
+                Observacoes TEXT NULL,
+                DataAtualizacao TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS IX_MeiRelatoriosMensais_Ano_Mes ON MeiRelatoriosMensais (Ano, Mes);
+
+            CREATE TABLE IF NOT EXISTS MeiDasMensais (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                MesCompetencia INTEGER NOT NULL,
+                AnoCompetencia INTEGER NOT NULL,
+                DataVencimento TEXT NOT NULL,
+                ValorInss TEXT NOT NULL DEFAULT '81.05',
+                ValorIcms TEXT NOT NULL DEFAULT '0',
+                ValorIss TEXT NOT NULL DEFAULT '5.00',
+                MultaJuros TEXT NOT NULL DEFAULT '0',
+                ValorTotal TEXT NOT NULL DEFAULT '86.05',
+                Pago INTEGER NOT NULL DEFAULT 0,
+                DataPagamento TEXT NULL,
+                CodigoDocumentoOuPix TEXT NULL,
+                Observacoes TEXT NULL,
+                DataAtualizacao TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS IX_MeiDasMensais_AnoCompetencia_MesCompetencia ON MeiDasMensais (AnoCompetencia, MesCompetencia);
+
+            CREATE TABLE IF NOT EXISTS MeiDeclaracoesAnuais (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                AnoCalendario INTEGER NOT NULL,
+                ReceitaComercioIndustria TEXT NOT NULL DEFAULT '0',
+                ReceitaServicos TEXT NOT NULL DEFAULT '0',
+                ReceitaTotal TEXT NOT NULL DEFAULT '0',
+                DespesasComprovadasAno TEXT NOT NULL DEFAULT '0',
+                TeveEmpregado INTEGER NOT NULL DEFAULT 0,
+                Retificadora INTEGER NOT NULL DEFAULT 0,
+                Transmitida INTEGER NOT NULL DEFAULT 0,
+                DataTransmissao TEXT NULL,
+                NumeroRecibo TEXT NULL,
+                ValorDasExcesso TEXT NOT NULL DEFAULT '0',
+                Observacoes TEXT NULL,
+                DataAtualizacao TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS IX_MeiDeclaracoesAnuais_AnoCalendario ON MeiDeclaracoesAnuais (AnoCalendario);
+
+            CREATE TABLE IF NOT EXISTS MeiCertidoesRegularidade (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                TipoDocumento TEXT NOT NULL,
+                OrgaoEmissor TEXT NULL,
+                CodigoControle TEXT NULL,
+                DataEmissao TEXT NULL,
+                DataValidade TEXT NULL,
+                UrlPortalEmissao TEXT NULL,
+                Observacoes TEXT NULL,
+                DataAtualizacao TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS MeiChecklistItensMensais (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Mes INTEGER NOT NULL,
+                Ano INTEGER NOT NULL,
+                CodigoPadrao TEXT NULL,
+                Titulo TEXT NOT NULL,
+                Descricao TEXT NULL,
+                Categoria INTEGER NOT NULL DEFAULT 8,
+                DiaReferenciaVencimento INTEGER NULL,
+                Concluido INTEGER NOT NULL DEFAULT 0,
+                DataConclusao TEXT NULL,
+                Personalizado INTEGER NOT NULL DEFAULT 0,
+                Observacao TEXT NULL
+            );
+            CREATE INDEX IF NOT EXISTS IX_MeiChecklistItensMensais_Ano_Mes ON MeiChecklistItensMensais (Ano, Mes);
+        ");
+
+        if (!context.MeiConfiguracoes.Any())
+        {
+            context.MeiConfiguracoes.Add(new GestorContas.Web.Models.Mei.MeiConfiguracao
+            {
+                TipoAtividade = GestorContas.Web.Models.Mei.TipoAtividadeMei.Servicos,
+                LimiteAnualFaturamento = 81000m,
+                ValorPadraoDas = 86.05m,
+                PossuiEmpregado = false,
+                DataAtualizacao = DateTime.Now
+            });
+            context.SaveChanges();
+        }
+
+        if (!context.MeiCertidoesRegularidade.Any())
+        {
+            context.MeiCertidoesRegularidade.AddRange(
+                new GestorContas.Web.Models.Mei.MeiCertidaoRegularidade
+                {
+                    TipoDocumento = "CND Federal / PGFN (Tributos Federais e Dívida Ativa)",
+                    OrgaoEmissor = "Receita Federal / PGFN",
+                    UrlPortalEmissao = "https://solucoes.receita.fazenda.gov.br/Servicos/certidaointernet/PJ/Emitir",
+                    Observacoes = "Exigida mensalmente pelas prefeituras para liquidação de empenho/NFS-e.",
+                    DataAtualizacao = DateTime.Now
+                },
+                new GestorContas.Web.Models.Mei.MeiCertidaoRegularidade
+                {
+                    TipoDocumento = "CRF - Certificado de Regularidade do FGTS",
+                    OrgaoEmissor = "Caixa Econômica Federal",
+                    UrlPortalEmissao = "https://consulta-crf.caixa.gov.br/consultacrf/pages/consultaEmpregador.jsf",
+                    Observacoes = "Validade típica de 30 dias.",
+                    DataAtualizacao = DateTime.Now
+                },
+                new GestorContas.Web.Models.Mei.MeiCertidaoRegularidade
+                {
+                    TipoDocumento = "CNDT - Certidão Negativa de Débitos Trabalhistas",
+                    OrgaoEmissor = "Tribunal Superior do Trabalho (TST)",
+                    UrlPortalEmissao = "https://www.tst.jus.br/certidao1",
+                    Observacoes = "Validade de 180 dias.",
+                    DataAtualizacao = DateTime.Now
+                },
+                new GestorContas.Web.Models.Mei.MeiCertidaoRegularidade
+                {
+                    TipoDocumento = "CND Estadual (SEFAZ)",
+                    OrgaoEmissor = "Secretaria da Fazenda Estadual",
+                    UrlPortalEmissao = "https://www.sefaz.se.gov.br/",
+                    Observacoes = "Regularidade estadual exigida em contratos municipais.",
+                    DataAtualizacao = DateTime.Now
+                },
+                new GestorContas.Web.Models.Mei.MeiCertidaoRegularidade
+                {
+                    TipoDocumento = "CND Municipal (Tributos Mobiliários / ISS)",
+                    OrgaoEmissor = "Prefeitura Municipal Sede",
+                    UrlPortalEmissao = "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor",
+                    Observacoes = "Regularidade junto à prefeitura do domicílio do MEI.",
+                    DataAtualizacao = DateTime.Now
+                },
+                new GestorContas.Web.Models.Mei.MeiCertidaoRegularidade
+                {
+                    TipoDocumento = "CCMEI / Comprovante de Inscrição e Alvará",
+                    OrgaoEmissor = "Portal do Empreendedor / Redesim",
+                    UrlPortalEmissao = "https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/servicos-para-mei/emissao-de-comprovante-ccmei",
+                    Observacoes = "Documento cadastral atualizado do CNPJ MEI.",
+                    DataAtualizacao = DateTime.Now
+                }
+            );
+            context.SaveChanges();
         }
     }
     catch (Exception ex)

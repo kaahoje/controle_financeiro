@@ -1,0 +1,90 @@
+@model IEnumerable<GestorContas.Web.Models.Cliente>
+
+@{
+    ViewData["Title"] = "Clientes (Prefeituras)";
+}
+
+<div class="container-fluid">
+    <div class="page-header d-flex flex-column mb-4 pb-3 border-bottom">
+        <div class="header-title-container mb-3">
+            <h2 class="h3 fw-bold text-dark mb-0 d-flex align-items-center">
+                <div class="icon-box bg-primary-subtle text-primary rounded-3 me-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+                    <i class="bi bi-people-fill fs-4"></i>
+                </div>
+                <span>Clientes (Prefeituras)</span>
+            </h2>
+        </div>
+        <div class="header-actions-container">
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-action="Create" class="btn btn-primary shadow-sm px-3 btn-modal" title="Novo Cliente">
+                    <i class="bi bi-plus-lg me-1"></i> Novo Cliente
+                </a>
+                <a asp-controller="Prefeituras" asp-action="Index" class="btn btn-outline-secondary shadow-sm px-3">
+                    <i class="bi bi-arrow-left me-1"></i> Voltar para Prefeituras
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="bi bi-list-ul"></i> Clientes Cadastrados</h5>
+            <span class="badge bg-primary">@Model.Count() clientes</span>
+        </div>
+        <div class="card-body p-0">
+            @if (Model.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Nome</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-center">Registros Vinculados</th>
+                                <th class="text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@item.Nome</td>
+                                    <td class="text-center">
+                                        @if (item.Ativo)
+                                        {
+                                            <span class="badge bg-success">Ativo</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">Inativo</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-info text-dark">@item.Prefeituras.Count</span>
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="btn-group" role="group">
+                                            <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary btn-modal" title="Editar">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </a>
+                                            <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger btn-modal" title="Excluir">
+                                                <i class="bi bi-trash"></i>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="text-center py-5">
+                    <i class="bi bi-people display-1 text-muted"></i>
+                    <p class="lead text-muted mt-3">Nenhum cliente cadastrado.</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>

@@ -13,6 +13,21 @@
             <div class="row g-3">
                 <div class="col-12">
                     <div class="form-floating">
+                        <select asp-for="ClienteId" class="form-select" id="modal_pref_cliente">
+                            <option value="">-- Sem cliente vinculado --</option>
+                            @if (ViewBag.Clientes != null)
+                            {
+                                foreach (var cli in ViewBag.Clientes)
+                                {
+                                    <option value="@cli.Id">@cli.Nome</option>
+                                }
+                            }
+                        </select>
+                        <label asp-for="ClienteId">Cliente</label>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="form-floating">
                         <input asp-for="Descricao" class="form-control" id="modal_pref_descricao" placeholder="Descrição" autofocus />
                         <label asp-for="Descricao">Descrição</label>
                         <span asp-validation-for="Descricao" class="text-danger small"></span>
@@ -72,6 +87,21 @@ else
                             <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
                             <input type="hidden" asp-for="Id" />
                             <div class="row g-3">
+                                <div class="col-12">
+                                    <div class="form-floating">
+                                        <select asp-for="ClienteId" class="form-select">
+                                            <option value="">-- Sem cliente vinculado --</option>
+                                            @if (ViewBag.Clientes != null)
+                                            {
+                                                foreach (var cli in ViewBag.Clientes)
+                                                {
+                                                    <option value="@cli.Id">@cli.Nome</option>
+                                                }
+                                            }
+                                        </select>
+                                        <label asp-for="ClienteId">Cliente</label>
+                                    </div>
+                                </div>
                                 <div class="col-12">
                                     <div class="form-floating">
                                         <input asp-for="Descricao" class="form-control" placeholder="Descrição" autofocus />

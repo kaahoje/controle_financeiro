@@ -1,0 +1,36 @@
+@model GestorContas.Web.Models.Cliente
+
+@{
+    ViewData["Title"] = "Novo Cliente";
+}
+
+<form asp-action="Create" method="post">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <div class="row g-3">
+        <div class="col-12">
+            <div class="form-floating">
+                <input asp-for="Nome" class="form-control" placeholder="Nome do Cliente" autofocus />
+                <label asp-for="Nome">Nome do Cliente</label>
+                <span asp-validation-for="Nome" class="text-danger small"></span>
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="form-check form-switch mt-1">
+                <input class="form-check-input" type="checkbox" asp-for="Ativo" checked />
+                <label class="form-check-label fw-bold" asp-for="Ativo">Ativo</label>
+            </div>
+        </div>
+    </div>
+    <hr class="my-4" />
+    <div class="d-flex justify-content-end gap-2">
+        <button type="submit" class="btn btn-success">Salvar Cliente</button>
+        @if (Context.Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+        {
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        }
+        else
+        {
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+        }
+    </div>
+</form>

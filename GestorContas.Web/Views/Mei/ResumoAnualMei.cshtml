@@ -1,0 +1,138 @@
+@model GestorContas.Web.Models.ViewModels.ResumoAnualMeiViewModel
+@using GestorContas.Web.Models.Mei
+
+<div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+        <div>
+            <h5 class="mb-0 fw-bold text-primary">
+                <i class="bi bi-bar-chart-steps me-1"></i> Resumo Anual de Faturamento MEI & Apoio IRPF — @Model.Ano
+            </h5>
+            <small class="text-muted">Consolidado mensal (Prefeituras x Relatório Anexo X x DAS Pago)</small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <select id="resumoMeiAnoSel" class="form-select form-select-sm" style="width:auto;">
+                @for (int a = DateTime.Today.Year - 5; a <= DateTime.Today.Year + 1; a++)
+                {
+                    <option value="@a" selected="@(a == Model.Ano)">@a</option>
+                }
+            </select>
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="trocarAnoResumoMei()">Carregar</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="abrirModal('/Mei/DeclaracaoAnualMei?anoCalendario=@Model.Ano', 'Declaração Anual DASN-SIMEI (@Model.Ano)', 'modal-xl')">
+                <i class="bi bi-send-check me-1"></i> Abrir DASN-SIMEI @Model.Ano
+            </button>
+        </div>
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-md-3">
+            <div class="p-2 rounded border bg-light text-center">
+                <small class="text-muted d-block">Consolidado Teto (@Model.Ano)</small>
+                <strong class="fs-5 text-primary">@Model.TotalConsolidadoTeto.ToString("C")</strong>
+                <div class="small text-muted">Limite: @Model.LimiteAnualAplicavel.ToString("C")</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="p-2 rounded border bg-light text-center">
+                <small class="text-muted d-block">Despesas Comprovadas</small>
+                <strong class="fs-5 text-danger">@Model.TotalDespesasAno.ToString("C")</strong>
+                <div class="small text-muted">DAS Pago: @Model.TotalDasPagoAno.ToString("C")</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="p-2 rounded border bg-success-subtle text-center">
+                <small class="text-success-emphasis d-block">Parcela Isenta IRPF (32%/8%)</small>
+                <strong class="fs-5 text-success">@Model.ParcelaIsentaIrpf.ToString("C")</strong>
+                <div class="small text-muted">Rend. Isentos e Não Trib.</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="p-2 rounded border bg-warning-subtle text-center">
+                <small class="text-warning-emphasis d-block">Parcela Tributável IRPF</small>
+                <strong class="fs-5 text-dark">@Model.ParcelaTributavelIrpf.ToString("C")</strong>
+                <div class="small text-muted">Lucro Líq.: @Model.LucroLiquidoContabil.ToString("C")</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-dark sticky-top">
+                <tr>
+                    <th>Mês</th>
+                    <th class="text-end">Prefeituras (MEI)</th>
+                    <th class="text-center">NFS-e</th>
+                    <th class="text-end">Relatório Anexo X</th>
+                    <th class="text-center">Status Relat.</th>
+                    <th class="text-end">Despesas</th>
+                    <th class="text-center">DAS-MEI</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var l in Model.Meses)
+                {
+                    <tr>
+                        <td class="fw-semibold">@l.NomeMes</td>
+                        <td class="text-end">@l.RecebimentosPrefeiturasMei.ToString("C")</td>
+                        <td class="text-center">
+                            @if (l.QtdRecebimentosMei > 0)
+                            {
+                                <span class="badge @(l.QtdNotasEmitidas == l.QtdRecebimentosMei ? "bg-success" : "bg-warning text-dark")">
+                                    @l.QtdNotasEmitidas/@l.QtdRecebimentosMei
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">-</span>
+                            }
+                        </td>
+                        <td class="text-end fw-bold">
+                            @(l.TotalRelatorioMensal.HasValue ? l.TotalRelatorioMensal.Value.ToString("C") : "-")
+                        </td>
+                        <td class="text-center">
+                            @if (l.StatusRelatorio == StatusRelatorioMei.ConcluidoAssinado)
+                            {
+                                <span class="badge bg-success">Assinado</span>
+                            }
+                            else if (l.StatusRelatorio == StatusRelatorioMei.Rascunho)
+                            {
+                                <span class="badge bg-warning text-dark">Rascunho</span>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2"
+                                        onclick="abrirModal('/Mei/RelatorioMei?mes=@l.Mes&ano=@Model.Ano', 'Relatório Mensal - @l.NomeMes/@Model.Ano', 'modal-xl')">
+                                    Preencher
+                                </button>
+                            }
+                        </td>
+                        <td class="text-end">@l.DespesasComprovadas.ToString("C")</td>
+                        <td class="text-center">
+                            @if (l.DasPago == true)
+                            {
+                                <span class="badge bg-success">Pago (@(l.ValorDas?.ToString("C")))</span>
+                            }
+                            else if (l.DasPago == false)
+                            {
+                                <span class="badge bg-danger">Em aberto</span>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2"
+                                        onclick="abrirModal('/Mei/DasMei?mesCompetencia=@l.Mes&anoCompetencia=@Model.Ano', 'DAS-MEI @l.Mes.ToString("D2")/@Model.Ano', 'modal-lg')">
+                                    Lançar
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    function trocarAnoResumoMei() {
+        const a = $('#resumoMeiAnoSel').val();
+        abrirModal('/Mei/ResumoAnualMei?ano=' + a, 'Resumo Anual MEI - ' + a, 'modal-xl');
+    }
+</script>

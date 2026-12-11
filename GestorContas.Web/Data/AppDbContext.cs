@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using GestorContas.Web.Models;
+using GestorContas.Web.Models.Mei;
 
 namespace GestorContas.Web.Data
 {
@@ -14,6 +15,14 @@ namespace GestorContas.Web.Data
         public DbSet<Categoria> Categorias { get; set; } = null!;
         public DbSet<Conta> Contas { get; set; } = null!;
         public DbSet<Prefeitura> Prefeituras { get; set; } = null!;
+        public DbSet<Cliente> Clientes { get; set; } = null!;
+
+        public DbSet<MeiConfiguracao> MeiConfiguracoes { get; set; } = null!;
+        public DbSet<MeiRelatorioMensal> MeiRelatoriosMensais { get; set; } = null!;
+        public DbSet<MeiDasMensal> MeiDasMensais { get; set; } = null!;
+        public DbSet<MeiDeclaracaoAnual> MeiDeclaracoesAnuais { get; set; } = null!;
+        public DbSet<MeiCertidaoRegularidade> MeiCertidoesRegularidade { get; set; } = null!;
+        public DbSet<MeiChecklistItemMensal> MeiChecklistItensMensais { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -31,6 +40,57 @@ namespace GestorContas.Web.Data
             modelBuilder.Entity<Conta>()
                 .Property(c => c.SaldoInicial)
                 .HasPrecision(18, 2);
+
+            modelBuilder.Entity<Prefeitura>()
+                .Property(p => p.Valor)
+                .HasPrecision(18, 2);
+
+            modelBuilder.Entity<Prefeitura>()
+                .HasOne(p => p.Cliente)
+                .WithMany(c => c.Prefeituras)
+                .HasForeignKey(p => p.ClienteId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<MeiConfiguracao>(e =>
+            {
+                e.Property(x => x.LimiteAnualFaturamento).HasPrecision(18, 2);
+                e.Property(x => x.ValorPadraoDas).HasPrecision(18, 2);
+            });
+
+            modelBuilder.Entity<MeiRelatorioMensal>(e =>
+            {
+                e.HasIndex(x => new { x.Ano, x.Mes }).IsUnique();
+                e.Property(x => x.ComercioSemNota).HasPrecision(18, 2);
+                e.Property(x => x.ComercioComNota).HasPrecision(18, 2);
+                e.Property(x => x.IndustriaSemNota).HasPrecision(18, 2);
+                e.Property(x => x.IndustriaComNota).HasPrecision(18, 2);
+                e.Property(x => x.ServicosSemNota).HasPrecision(18, 2);
+                e.Property(x => x.ServicosComNota).HasPrecision(18, 2);
+                e.Property(x => x.TotalDespesasComprovadasMes).HasPrecision(18, 2);
+            });
+
+            modelBuilder.Entity<MeiDasMensal>(e =>
+            {
+                e.HasIndex(x => new { x.AnoCompetencia, x.MesCompetencia }).IsUnique();
+                e.Property(x => x.ValorInss).HasPrecision(18, 2);
+                e.Property(x => x.ValorIcms).HasPrecision(18, 2);
+                e.Property(x => x.ValorIss).HasPrecision(18, 2);
+                e.Property(x => x.MultaJuros).HasPrecision(18, 2);
+                e.Property(x => x.ValorTotal).HasPrecision(18, 2);
+            });
+
+            modelBuilder.Entity<MeiDeclaracaoAnual>(e =>
+            {
+                e.HasIndex(x => x.AnoCalendario).IsUnique();
+                e.Property(x => x.ReceitaComercioIndustria).HasPrecision(18, 2);
+                e.Property(x => x.ReceitaServicos).HasPrecision(18, 2);
+                e.Property(x => x.ReceitaTotal).HasPrecision(18, 2);
+                e.Property(x => x.DespesasComprovadasAno).HasPrecision(18, 2);
+                e.Property(x => x.ValorDasExcesso).HasPrecision(18, 2);
+            });
+
+            modelBuilder.Entity<MeiChecklistItemMensal>()
+                .HasIndex(x => new { x.Ano, x.Mes });
 
             // Seed initial data for Categorias
             modelBuilder.Entity<Categoria>().HasData(
