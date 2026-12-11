@@ -220,7 +220,18 @@
                                 <td class="text-end @(grupo.Key == true ? "text-success" : "text-danger")" style="font-size: 1.1rem;">
                                     @grupo.Sum(p => p.Valor ?? 0).ToString("C")
                                 </td>
-                                <td colspan="3"></td>
+                                @if (grupo.Key == true)
+                                {
+                                    <td></td>
+                                    <td class="text-center text-success" style="font-size: 1.1rem;" title="Total efetivamente recebido do cliente neste período">
+                                        @grupo.Where(p => p.RecebidoEfetivamente).Sum(p => p.Valor ?? 0).ToString("C")
+                                    </td>
+                                    <td></td>
+                                }
+                                else
+                                {
+                                    <td colspan="3"></td>
+                                }
                             </tr>
                         }
                     </tbody>
