@@ -178,27 +178,58 @@ $(document).ready(function () {
     initAutocomplete('[name="Descricao"]', '/Lancamentos/GetDescricoes');
     initMasks();
 
-    $('#btnBackupDb').on('click', function () {
+    $('#btnBackupDb').on('click', async function () {
         const $btn = $(this);
         const originalHtml = $btn.html();
 
         $btn.prop('disabled', true)
-            .html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Copiando...');
+            .html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Gerando...');
 
-        $.post('/Home/FazerBackup')
-            .done(function (response) {
-                if (response && response.success) {
-                    showToast(response.message, 'Backup Concluído', 'success');
-                } else {
-                    showToast(response?.message || 'Erro ao realizar backup do banco de dados.', 'Erro', 'danger');
+        try {
+            const response = await fetch('/Home/BaixarBackup', { method: 'GET' });
+            if (!response.ok) {
+                throw new Error(`Erro HTTP ${response.status}`);
+            }
+
+            const blob = await response.blob();
+            const suggestedName = response.headers.get('X-Backup-FileName') || 'GestorContas_backup.db';
+
+            if (window.showSaveFilePicker) {
+                try {
+                    const handle = await window.showSaveFilePicker({
+                        suggestedName: suggestedName,
+                        types: [{
+                            description: 'Banco de Dados SQLite (.db)',
+                            accept: { 'application/octet-stream': ['.db'] }
+                        }]
+                    });
+                    const writable = await handle.createWritable();
+                    await writable.write(blob);
+                    await writable.close();
+                    showToast(`Backup salvo com sucesso: ${handle.name}`, 'Backup Concluído', 'success');
+                } catch (pickerErr) {
+                    if (pickerErr && pickerErr.name === 'AbortError') {
+                        return; // Usuário cancelou a janela de salvar
+                    }
+                    throw pickerErr;
                 }
-            })
-            .fail(function () {
-                showToast('Falha na comunicação ao tentar realizar o backup.', 'Erro', 'danger');
-            })
-            .always(function () {
-                $btn.prop('disabled', false).html(originalHtml);
-            });
+            } else {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = suggestedName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                showToast(`Download iniciado: ${suggestedName}`, 'Backup Concluído', 'success');
+            }
+        } catch (err) {
+            console.error('Erro no backup:', err);
+            showToast('Não foi possível gerar o backup do banco de dados.', 'Erro', 'danger');
+        } finally {
+            $btn.prop('disabled', false).html(originalHtml);
+        }
     });
 });
 

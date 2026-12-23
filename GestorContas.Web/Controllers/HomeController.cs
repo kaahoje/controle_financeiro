@@ -28,6 +28,51 @@ public class HomeController : Controller
         _configuration = configuration;
     }
 
+    [HttpGet]
+    public IActionResult BaixarBackup()
+    {
+        var connectionString = _configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            return BadRequest("String de conexão não configurada.");
+
+        var csBuilder = new SqliteConnectionStringBuilder(connectionString);
+        var sourcePath = csBuilder.DataSource;
+
+        if (string.IsNullOrWhiteSpace(sourcePath) || !System.IO.File.Exists(sourcePath))
+            return NotFound("Arquivo do banco de dados não encontrado.");
+
+        var fileNameWithoutExt = Path.GetFileNameWithoutExtension(sourcePath);
+        var extension = Path.GetExtension(sourcePath);
+        var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+        var backupFileName = $"{fileNameWithoutExt}_{timestamp}{extension}";
+        var tempPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}_{backupFileName}");
+
+        try
+        {
+            using (var source = new SqliteConnection(connectionString))
+            using (var destination = new SqliteConnection($"Data Source={tempPath}"))
+            {
+                source.Open();
+                destination.Open();
+                source.BackupDatabase(destination);
+                SqliteConnection.ClearPool(destination);
+            }
+
+            var bytes = System.IO.File.ReadAllBytes(tempPath);
+            Response.Headers["X-Backup-FileName"] = backupFileName;
+            return File(bytes, "application/octet-stream", backupFileName);
+        }
+        finally
+        {
+            try
+            {
+                if (System.IO.File.Exists(tempPath))
+                    System.IO.File.Delete(tempPath);
+            }
+            catch { }
+        }
+    }
+
     [HttpPost]
     public IActionResult FazerBackup()
     {
