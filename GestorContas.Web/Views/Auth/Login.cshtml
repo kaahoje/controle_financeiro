@@ -1,0 +1,110 @@
+@{
+    Layout = null;
+    var modoAtivo = ViewBag.ModoAtivo as string ?? "totp";
+}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Acesso Seguro 2FA - Controle Financeiro</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .auth-card {
+            max-width: 440px;
+            width: 100%;
+            border-radius: 1rem;
+            overflow: hidden;
+        }
+        .otp-input {
+            font-size: 1.75rem;
+            letter-spacing: 0.45rem;
+            text-align: center;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+    <div class="card shadow-lg border-0 auth-card">
+        <div class="card-header bg-primary text-white text-center py-4">
+            <i class="bi bi-shield-lock-fill display-5 d-block mb-2"></i>
+            <h4 class="mb-0 fw-bold">Controle Financeiro</h4>
+            <small class="opacity-75">Autenticação de Dois Fatores (2FA)</small>
+        </div>
+        <div class="card-body p-4">
+            @if (ViewBag.Erro != null)
+            {
+                <div class="alert alert-danger d-flex align-items-center py-2" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    <div>@ViewBag.Erro</div>
+                </div>
+            }
+
+            <ul class="nav nav-pills nav-fill mb-4" id="authTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link @(modoAtivo != "mestra" ? "active" : "")" id="tab-totp" data-bs-toggle="pill" data-bs-target="#pane-totp" type="button" role="tab">
+                        <i class="bi bi-phone me-1"></i> Google Authenticator
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link @(modoAtivo == "mestra" ? "active" : "")" id="tab-mestra" data-bs-toggle="pill" data-bs-target="#pane-mestra" type="button" role="tab">
+                        <i class="bi bi-key-fill me-1"></i> Senha Mestra
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content">
+                <div class="tab-pane fade @(modoAtivo != "mestra" ? "show active" : "")" id="pane-totp" role="tabpanel">
+                    <form asp-action="Login" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="modo" value="totp" />
+                        <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Código de 6 dígitos</label>
+                            <input type="text" name="codigoTotp" class="form-control form-control-lg otp-input"
+                                   inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+                                   placeholder="000000" required autofocus />
+                            <div class="form-text text-center">Abra o Google Authenticator e digite o código atual.</div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold">
+                            <i class="bi bi-box-arrow-in-right me-1"></i> Validar e Entrar
+                        </button>
+                    </form>
+                </div>
+
+                <div class="tab-pane fade @(modoAtivo == "mestra" ? "show active" : "")" id="pane-mestra" role="tabpanel">
+                    <form asp-action="Login" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="modo" value="mestra" />
+                        <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Senha Mestra (15 caracteres)</label>
+                            <input type="password" name="senhaMestra" class="form-control form-control-lg"
+                                   autocomplete="current-password" placeholder="Digite sua senha mestra" required />
+                            <div class="form-text">Use esta opção caso não esteja com o token do Google Authenticator.</div>
+                        </div>
+
+                        <button type="submit" class="btn btn-dark btn-lg w-100 fw-semibold">
+                            <i class="bi bi-unlock-fill me-1"></i> Entrar com Senha Mestra
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

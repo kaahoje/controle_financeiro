@@ -21,7 +21,7 @@
                 </div>
                 <div class="col-md-6">
                     <div class="form-floating">
-                        <input asp-for="Valor" class="form-control money-mask" id="modal_edit_valor" placeholder="0,00" type="text" />
+                        <input asp-for="Valor" asp-format="{0:N2}" class="form-control money-mask" id="modal_edit_valor" placeholder="0,00" type="text" />
                         <label asp-for="Valor"><i class="bi bi-currency-dollar"></i> Valor</label>
                         <span asp-validation-for="Valor" class="text-danger small"></span>
                     </div>

@@ -1,0 +1,152 @@
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Configuração Inicial 2FA - Controle Financeiro</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem 1rem;
+        }
+        .setup-card {
+            max-width: 620px;
+            width: 100%;
+            border-radius: 1rem;
+            overflow: hidden;
+        }
+        .secret-box {
+            font-family: Consolas, monospace;
+            font-size: 1.1rem;
+            letter-spacing: 0.12rem;
+            font-weight: 700;
+        }
+        .otp-input {
+            font-size: 1.5rem;
+            letter-spacing: 0.4rem;
+            text-align: center;
+            font-weight: 700;
+        }
+        #qrcode img, #qrcode canvas {
+            margin: 0 auto;
+            border: 8px solid #fff;
+            border-radius: 0.5rem;
+            box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.12);
+        }
+    </style>
+</head>
+<body>
+    <div class="card shadow-lg border-0 setup-card">
+        <div class="card-header bg-primary text-white text-center py-4">
+            <i class="bi bi-shield-check display-5 d-block mb-2"></i>
+            <h4 class="mb-0 fw-bold">Configuração de Autenticação 2FA</h4>
+            <small class="opacity-75">Configure o Google Authenticator e guarde sua Senha Mestra</small>
+        </div>
+        <div class="card-body p-4">
+            @if (ViewBag.Erro != null)
+            {
+                <div class="alert alert-danger d-flex align-items-center py-2" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    <div>@ViewBag.Erro</div>
+                </div>
+            }
+
+            <!-- Passo 1: Google Authenticator -->
+            <div class="mb-4">
+                <h6 class="fw-bold text-primary mb-2">
+                    <i class="bi bi-1-circle-fill me-1"></i> Escaneie o QR Code no Google Authenticator
+                </h6>
+                <div class="text-center my-3">
+                    <div id="qrcode"></div>
+                </div>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text">Chave Manual</span>
+                    <input type="text" class="form-control secret-box text-center" id="txtSegredo" value="@ViewBag.SegredoBase32" readonly />
+                    <button type="button" class="btn btn-outline-secondary" onclick="copiarTexto('txtSegredo', this)">
+                        <i class="bi bi-clipboard"></i> Copiar
+                    </button>
+                </div>
+            </div>
+
+            <hr />
+
+            <!-- Passo 2: Senha Mestra de 15 caracteres -->
+            <div class="mb-4">
+                <h6 class="fw-bold text-danger mb-2">
+                    <i class="bi bi-2-circle-fill me-1"></i> Guarde sua Senha Mestra de Emergência (15 caracteres)
+                </h6>
+                <div class="alert alert-warning small py-2 mb-2">
+                    <i class="bi bi-exclamation-circle-fill me-1"></i>
+                    <strong>Atenção:</strong> Esta senha será exibida <strong>apenas agora</strong>. Ela será gravada usando criptografia resistente à computação quântica (SHA3-512 + PBKDF2-HMAC-SHA512 600.000 iterações) e servirá para liberar o acesso caso você não esteja com o token.
+                </div>
+                <div class="input-group">
+                    <span class="input-group-text bg-dark text-white"><i class="bi bi-key-fill"></i></span>
+                    <input type="text" class="form-control secret-box text-center bg-light" id="txtSenhaMestra" value="@ViewBag.SenhaMestra" readonly />
+                    <button type="button" class="btn btn-dark" onclick="copiarTexto('txtSenhaMestra', this)">
+                        <i class="bi bi-clipboard"></i> Copiar
+                    </button>
+                </div>
+            </div>
+
+            <hr />
+
+            <!-- Passo 3: Confirmação -->
+            <form asp-action="Configurar" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+
+                <h6 class="fw-bold text-success mb-2">
+                    <i class="bi bi-3-circle-fill me-1"></i> Confirme a ativação
+                </h6>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Código gerado no Google Authenticator</label>
+                    <input type="text" name="codigoConfirmacao" class="form-control form-control-lg otp-input"
+                           inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+                           placeholder="000000" required />
+                </div>
+
+                <div class="form-check mb-4">
+                    <input class="form-check-input" type="checkbox" name="confirmouSenhaMestra" value="true" id="chkSalvouMestra" required />
+                    <label class="form-check-label fw-semibold" for="chkSalvouMestra">
+                        Confirmo que copiei e salvei a senha mestra de 15 caracteres em local seguro.
+                    </label>
+                </div>
+
+                <button type="submit" class="btn btn-success btn-lg w-100 fw-semibold">
+                    <i class="bi bi-shield-lock-fill me-1"></i> Ativar 2FA e Acessar Sistema
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        new QRCode(document.getElementById("qrcode"), {
+            text: "@Html.Raw(ViewBag.OtpAuthUri)",
+            width: 200,
+            height: 200,
+            correctLevel: QRCode.CorrectLevel.M
+        });
+
+        function copiarTexto(inputId, btn) {
+            const el = document.getElementById(inputId);
+            el.select();
+            navigator.clipboard.writeText(el.value).then(() => {
+                const original = btn.innerHTML;
+                btn.innerHTML = '<i class="bi bi-check-lg"></i> Copiado!';
+                setTimeout(() => btn.innerHTML = original, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

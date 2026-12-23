@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +18,35 @@ builder.Services.AddScoped<GestorContas.Web.Services.Conciliacao.IConciliacaoExt
 builder.Services.AddScoped<GestorContas.Web.Services.Conciliacao.IConciliacaoBancariaService, GestorContas.Web.Services.Conciliacao.ConciliacaoBancariaService>();
 builder.Services.AddScoped<GestorContas.Web.Services.Diagnostico.IDiagnosticoFinanceiroService, GestorContas.Web.Services.Diagnostico.DiagnosticoFinanceiroService>();
 builder.Services.AddScoped<GestorContas.Web.Services.Mei.IMeiObrigacoesService, GestorContas.Web.Services.Mei.MeiObrigacoesService>();
+
+// Data Protection persistente (proteção do segredo TOTP entre reinícios do IIS)
+var keysDir = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "Keys");
+Directory.CreateDirectory(keysDir);
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(keysDir))
+    .SetApplicationName("GestorContas.Web");
+
+builder.Services.AddScoped<GestorContas.Web.Services.Seguranca.IDoisFatoresService, GestorContas.Web.Services.Seguranca.DoisFatoresService>();
+
+// Autenticação por Cookie + proteção global de todas as rotas (2FA obrigatório)
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Auth/Login";
+        options.AccessDeniedPath = "/Auth/Login";
+        options.Cookie.Name = "GestorContas.Auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.ExpireTimeSpan = TimeSpan.FromHours(12);
+        options.SlidingExpiration = true;
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
 // Add session support
 builder.Services.AddSession(options =>
@@ -37,8 +69,9 @@ var app = builder.Build();
 //app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
-app.UseAuthorization();
 app.UseSession();
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Ensure the database is created and apply migrations
 using (var scope = app.Services.CreateScope())
@@ -75,6 +108,19 @@ using (var scope = app.Services.CreateScope())
                 ALTER TABLE Contas ADD COLUMN ConsiderarNoDiagnostico INTEGER NOT NULL DEFAULT 1;
             ");
         }
+
+        // Tabela de Segurança 2FA (Google Authenticator + Senha Mestra pós-quântica)
+        context.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS Seguranca2Fa (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                TotpSecretProtegido TEXT NOT NULL,
+                SenhaMestraHash TEXT NOT NULL,
+                AlgoritmoCriptografia TEXT NOT NULL,
+                Ativo INTEGER NOT NULL DEFAULT 1,
+                DataConfiguracao TEXT NOT NULL,
+                UltimoAcesso TEXT NULL
+            );
+        ");
 
         // Tabela de Clientes para vínculo com Prefeituras
         context.Database.ExecuteSqlRaw(@"

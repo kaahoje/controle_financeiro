@@ -203,5 +203,22 @@ $(document).ready(function () {
 });
 
 function initMasks() {
-    $('.money-mask').mask('#.##0,00', {reverse: true});
+    $('.money-mask').each(function () {
+        const $el = $(this);
+        const raw = ($el.val() || '').toString().trim();
+        if (raw !== '') {
+            // Normaliza valores vindos do servidor sem 2 casas decimais (ex.: "97,4" ou "51" -> "97,40" / "51,00")
+            let normalized = raw;
+            if (normalized.includes(',') && normalized.includes('.')) {
+                normalized = normalized.replace(/\./g, '').replace(',', '.');
+            } else if (normalized.includes(',')) {
+                normalized = normalized.replace(',', '.');
+            }
+            const num = parseFloat(normalized);
+            if (!isNaN(num)) {
+                $el.val(num.toFixed(2).replace('.', ','));
+            }
+        }
+    });
+    $('.money-mask').mask('#.##0,00', { reverse: true });
 }

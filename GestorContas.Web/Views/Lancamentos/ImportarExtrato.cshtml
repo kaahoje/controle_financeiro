@@ -24,10 +24,10 @@
                         <div class="col-md-12">
                             <div id="drop-zone" class="border border-2 border-dashed rounded-3 p-5 text-center bg-light cursor-pointer" style="transition: all 0.3s ease;">
                                 <i class="bi bi-file-earmark-arrow-up display-1 text-primary mb-3"></i>
-                                <h5>Arraste o arquivo CSV ou OFX aqui</h5>
+                                <h5>Arraste o arquivo CSV, OFX ou PDF (C6 Bank) aqui</h5>
                                 <p class="text-muted">Ou clique para selecionar um arquivo</p>
-                                <input type="file" id="fileInput" accept=".csv,.ofx" class="d-none" />
-                                <button type="button" class="btn btn-primary" onclick="document.getElementById('fileInput').click()">Selecionar Arquivo (CSV / OFX)</button>
+                                <input type="file" id="fileInput" accept=".csv,.ofx,.pdf" class="d-none" />
+                                <button type="button" class="btn btn-primary" onclick="document.getElementById('fileInput').click()">Selecionar Arquivo (CSV / OFX / PDF C6)</button>
                             </div>
                         </div>
                     </div>
@@ -183,12 +183,17 @@
 
         function handleFile(file) {
             const fileName = file.name.toLowerCase();
-            if (!fileName.endsWith('.csv') && !fileName.endsWith('.ofx')) {
-                Swal.fire('Erro', 'Por favor, selecione um arquivo CSV ou OFX válido.', 'error');
+            if (!fileName.endsWith('.csv') && !fileName.endsWith('.ofx') && !fileName.endsWith('.pdf')) {
+                Swal.fire('Erro', 'Por favor, selecione um arquivo CSV, OFX ou PDF (C6 Bank) válido.', 'error');
                 return;
             }
 
             currentFileName = fileName;
+
+            if (fileName.endsWith('.pdf')) {
+                parsePdfC6(file);
+                return;
+            }
 
             const reader = new FileReader();
             reader.onload = (e) => {
@@ -242,6 +247,40 @@
             };
 
             reader.readAsArrayBuffer(file);
+        }
+
+        async function parsePdfC6(file) {
+            try {
+                processingStatus.classList.remove('d-none');
+                document.getElementById('status-text').innerText = "Extraindo lançamentos do extrato PDF (C6 Bank)...";
+                resultsContainer.classList.add('d-none');
+                importTbody.innerHTML = '';
+
+                if (!window.ExtratoPdfC6) {
+                    throw new Error('Módulo de leitura de PDF não carregado. Recarregue a página com Ctrl+F5.');
+                }
+
+                const lancamentos = await window.ExtratoPdfC6.extrairLancamentos(file, higienizarDescricaoExtrato);
+
+                // Seleciona automaticamente a conta C6 se encontrada no combo
+                const optC6 = Array.from(globalConta.options).find(o => o.text.toUpperCase().includes('C6') && !o.text.includes(' - '));
+                if (optC6) {
+                    globalConta.value = optC6.value;
+                }
+
+                if (lancamentos.length === 0) {
+                    Swal.fire('Aviso', 'Nenhum lançamento válido foi encontrado no extrato PDF do C6 Bank.', 'warning');
+                }
+
+                parsedLancamentos = lancamentos;
+                verificarDuplicadosEDisplay();
+            } catch (err) {
+                console.error("Erro no processamento do PDF C6:", err);
+                processingStatus.classList.add('d-none');
+                if (err && err.message !== 'Operação cancelada pelo usuário.') {
+                    Swal.fire('Erro', 'Erro ao processar o PDF do C6 Bank: ' + err.message, 'error');
+                }
+            }
         }
 
         function processText(text, fileName) {
@@ -348,7 +387,7 @@
 
                 lancamentos.push({
                     data: dataIso,
-                    descricao: historico,
+                    descricao: higienizarDescricaoExtrato(historico),
                     valor: Math.abs(valor),
                     tipo: tipo
                 });
@@ -408,7 +447,7 @@
 
                     lancamentos.push({
                         data: dataIso,
-                        descricao: memo,
+                        descricao: higienizarDescricaoExtrato(memo),
                         valor: Math.abs(valor),
                         tipo: tipo
                     });
@@ -427,6 +466,12 @@
                 Swal.fire('Erro', 'Erro ao processar o arquivo OFX: ' + err.message, 'error');
                 processingStatus.classList.add('d-none');
             }
+        }
+
+        function higienizarDescricaoExtrato(texto) {
+            if (!texto) return 'Sem descrição';
+            const limpo = texto.replace(/DEBITO\s+PIX\s+QRCODE\s*-\s*/gi, '').replace(/\s{2,}/g, ' ').trim();
+            return limpo || 'Sem descrição';
         }
 
         function getTagValue(block, tag) {
@@ -460,7 +505,8 @@
                 const dtos = parsedLancamentos.map(l => ({
                     Data: l.data,
                     Valor: l.valor,
-                    Tipo: l.tipo
+                    Tipo: l.tipo,
+                    Descricao: l.descricao
                 }));
 
                 const response = await fetch('@Url.Action("VerificarDuplicados", "Lancamentos")', {

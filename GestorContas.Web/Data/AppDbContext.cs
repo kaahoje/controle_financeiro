@@ -16,6 +16,7 @@ namespace GestorContas.Web.Data
         public DbSet<Conta> Contas { get; set; } = null!;
         public DbSet<Prefeitura> Prefeituras { get; set; } = null!;
         public DbSet<Cliente> Clientes { get; set; } = null!;
+        public DbSet<Seguranca2Fa> Seguranca2Fa { get; set; } = null!;
 
         public DbSet<MeiConfiguracao> MeiConfiguracoes { get; set; } = null!;
         public DbSet<MeiRelatorioMensal> MeiRelatoriosMensais { get; set; } = null!;

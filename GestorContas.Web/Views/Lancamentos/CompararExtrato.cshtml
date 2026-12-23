@@ -24,11 +24,11 @@
                         <div class="col-md-12">
                             <div id="comp-drop-zone" class="border border-2 border-dashed rounded-3 p-4 text-center bg-light cursor-pointer" style="transition: all 0.3s ease;">
                                 <i class="bi bi-file-earmark-diff display-3 text-primary mb-2"></i>
-                                <h5>Arraste o arquivo do Extrato (CSV ou OFX) para Comparação</h5>
+                                <h5>Arraste o arquivo do Extrato (CSV, OFX ou PDF C6 Bank) para Comparação</h5>
                                 <p class="text-muted mb-2">O sistema irá comparar os lançamentos por <strong>Data</strong> e <strong>Valor</strong> com a base cadastrada</p>
-                                <input type="file" id="compFileInput" accept=".csv,.ofx" class="d-none" />
+                                <input type="file" id="compFileInput" accept=".csv,.ofx,.pdf" class="d-none" />
                                 <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('compFileInput').click()">
-                                    <i class="bi bi-folder2-open me-1"></i>Selecionar Arquivo (CSV / OFX)
+                                    <i class="bi bi-folder2-open me-1"></i>Selecionar Arquivo (CSV / OFX / PDF C6)
                                 </button>
                             </div>
                         </div>
@@ -310,12 +310,17 @@
 
         function handleFile(file) {
             const fileName = file.name.toLowerCase();
-            if (!fileName.endsWith('.csv') && !fileName.endsWith('.ofx')) {
-                Swal.fire('Erro', 'Por favor, selecione um arquivo CSV ou OFX válido.', 'error');
+            if (!fileName.endsWith('.csv') && !fileName.endsWith('.ofx') && !fileName.endsWith('.pdf')) {
+                Swal.fire('Erro', 'Por favor, selecione um arquivo CSV, OFX ou PDF (C6 Bank) válido.', 'error');
                 return;
             }
 
             currentFileName = fileName;
+
+            if (fileName.endsWith('.pdf')) {
+                parsePdfC6(file);
+                return;
+            }
 
             const reader = new FileReader();
             reader.onload = (e) => {
@@ -365,6 +370,33 @@
             };
 
             reader.readAsArrayBuffer(file);
+        }
+
+        async function parsePdfC6(file) {
+            try {
+                processingStatus.classList.remove('d-none');
+                resultsContainer.classList.add('d-none');
+
+                if (!window.ExtratoPdfC6) {
+                    throw new Error('Módulo de leitura de PDF não carregado. Recarregue a página com Ctrl+F5.');
+                }
+
+                const lancamentos = await window.ExtratoPdfC6.extrairLancamentos(file, higienizarDescricaoExtrato);
+
+                const optC6 = Array.from(compConta.options).find(o => o.text.toUpperCase().includes('C6') && !o.text.includes(' - '));
+                if (optC6) {
+                    compConta.value = optC6.value;
+                }
+
+                parsedLancamentos = lancamentos;
+                executarComparacao();
+            } catch (err) {
+                console.error("Erro PDF C6:", err);
+                processingStatus.classList.add('d-none');
+                if (err && err.message !== 'Operação cancelada pelo usuário.') {
+                    Swal.fire('Erro', 'Erro ao processar PDF do C6 Bank: ' + err.message, 'error');
+                }
+            }
         }
 
         function processText(text, fileName) {
@@ -460,7 +492,7 @@
 
                 lancamentos.push({
                     data: dataIso,
-                    descricao: historico,
+                    descricao: higienizarDescricaoExtrato(historico),
                     valor: Math.abs(valor),
                     tipo: tipo
                 });
@@ -500,7 +532,7 @@
 
                     lancamentos.push({
                         data: dataIso,
-                        descricao: memo,
+                        descricao: higienizarDescricaoExtrato(memo),
                         valor: Math.abs(valor),
                         tipo: tipo
                     });
@@ -512,6 +544,12 @@
                 console.error("Erro OFX:", err);
                 Swal.fire('Erro', 'Erro ao processar OFX: ' + err.message, 'error');
             }
+        }
+
+        function higienizarDescricaoExtrato(texto) {
+            if (!texto) return 'Sem descrição';
+            const limpo = texto.replace(/DEBITO\s+PIX\s+QRCODE\s*-\s*/gi, '').replace(/\s{2,}/g, ' ').trim();
+            return limpo || 'Sem descrição';
         }
 
         function getTagValue(block, tag) {
