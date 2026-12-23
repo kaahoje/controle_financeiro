@@ -470,7 +470,11 @@
 
         function higienizarDescricaoExtrato(texto) {
             if (!texto) return 'Sem descrição';
-            const limpo = texto.replace(/DEBITO\s+PIX\s+QRCODE\s*-\s*/gi, '').replace(/\s{2,}/g, ' ').trim();
+            const limpo = texto
+                .replace(/DEBITO\s+PIX\s+QRCODE\s*-\s*/gi, '')
+                .replace(/^Pix\s+enviado(\s+para)?\s+/gi, '')
+                .replace(/\s{2,}/g, ' ')
+                .trim();
             return limpo || 'Sem descrição';
         }
 
