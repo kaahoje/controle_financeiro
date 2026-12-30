@@ -7,7 +7,7 @@
 @if (Context.Request.Headers["X-Requested-With"] == "XMLHttpRequest")
 {
     <div>
-        <form asp-action="Edit" method="post">
+        <form asp-action="Edit" method="post" enctype="multipart/form-data">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
             <input type="hidden" asp-for="Id" />
             <div class="row g-3">
@@ -64,6 +64,25 @@
                         </label>
                     </div>
                 </div>
+                <div class="col-12">
+                    <label for="modal_pref_nf" class="form-label fw-bold mb-1">
+                        <i class="bi bi-file-earmark-arrow-up me-1"></i> Nota Fiscal Emitida (PDF / XML)
+                    </label>
+                    <input type="file" name="arquivoNotaFiscal" id="modal_pref_nf" class="form-control" accept=".pdf,.xml,.png,.jpg,.jpeg" />
+                    @if (!string.IsNullOrWhiteSpace(Model.ArquivoNotaFiscal))
+                    {
+                        <div class="mt-2 d-flex align-items-center gap-2">
+                            <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i> Anexada</span>
+                            <a asp-action="BaixarNotaFiscal" asp-route-id="@Model.Id" target="_blank" class="small text-decoration-none">
+                                <i class="bi bi-file-earmark-pdf me-1"></i>@Model.ArquivoNotaFiscal
+                            </a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="form-text">Ao anexar o documento, a nota fiscal será marcada automaticamente como emitida.</div>
+                    }
+                </div>
             </div>
             <hr class="my-4">
             <div class="d-flex justify-content-end">
@@ -83,7 +102,7 @@ else
                         <h4 class="mb-0">Editar Registro de Prefeitura</h4>
                     </div>
                     <div class="card-body p-4">
-                        <form asp-action="Edit" method="post">
+                        <form asp-action="Edit" method="post" enctype="multipart/form-data">
                             <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
                             <input type="hidden" asp-for="Id" />
                             <div class="row g-3">
@@ -139,6 +158,25 @@ else
                                             Recebido do Cliente? <small class="text-muted fw-normal">(Indica se o valor já foi efetivamente recebido do cliente)</small>
                                         </label>
                                     </div>
+                                </div>
+                                <div class="col-12">
+                                    <label for="pref_nf_edit" class="form-label fw-bold mb-1">
+                                        <i class="bi bi-file-earmark-arrow-up me-1"></i> Nota Fiscal Emitida (PDF / XML)
+                                    </label>
+                                    <input type="file" name="arquivoNotaFiscal" id="pref_nf_edit" class="form-control" accept=".pdf,.xml,.png,.jpg,.jpeg" />
+                                    @if (!string.IsNullOrWhiteSpace(Model.ArquivoNotaFiscal))
+                                    {
+                                        <div class="mt-2 d-flex align-items-center gap-2">
+                                            <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i> Anexada</span>
+                                            <a asp-action="BaixarNotaFiscal" asp-route-id="@Model.Id" target="_blank" class="small text-decoration-none">
+                                                <i class="bi bi-file-earmark-pdf me-1"></i>@Model.ArquivoNotaFiscal
+                                            </a>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="form-text">Ao anexar o documento, a nota fiscal será marcada automaticamente como emitida.</div>
+                                    }
                                 </div>
                             </div>
                             <hr class="my-4">

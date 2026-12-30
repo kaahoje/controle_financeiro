@@ -192,7 +192,15 @@
                                     </td>
                                     <td class="text-center">
                                         <div class="btn-group" role="group">
-                                            
+                                            @if (!string.IsNullOrWhiteSpace(item.ArquivoNotaFiscal))
+                                            {
+                                                <a asp-action="BaixarNotaFiscal" asp-route-id="@item.Id"
+                                                   target="_blank"
+                                                   class="btn btn-sm btn-outline-info"
+                                                   title="Baixar Nota Fiscal: @item.ArquivoNotaFiscal">
+                                                    <i class="bi bi-file-earmark-pdf"></i>
+                                                </a>
+                                            }
                                             <a asp-action="Edit" asp-route-id="@item.Id" 
                                                class="btn btn-sm btn-outline-primary btn-modal" 
                                                title="Editar">

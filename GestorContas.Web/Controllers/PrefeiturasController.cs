@@ -10,10 +10,33 @@ namespace GestorContas.Web.Controllers
     public class PrefeiturasController : Controller
     {
         private readonly AppDbContext _context;
+        private const string PastaNotasFiscais = @"C:\Users\adail\OneDrive\MEI\Clientes\WM Tecnologia\Notas";
 
         public PrefeiturasController(AppDbContext context)
         {
             _context = context;
+        }
+
+        private static async Task<string?> SalvarArquivoNotaFiscalAsync(IFormFile? arquivo)
+        {
+            if (arquivo == null || arquivo.Length == 0)
+                return null;
+
+            Directory.CreateDirectory(PastaNotasFiscais);
+
+            var nomeOriginal = Path.GetFileName(arquivo.FileName);
+            var invalidChars = Path.GetInvalidFileNameChars();
+            var nomeSeguro = string.Concat(nomeOriginal.Select(c => invalidChars.Contains(c) ? '_' : c)).Trim();
+            if (string.IsNullOrWhiteSpace(nomeSeguro))
+                nomeSeguro = $"NFSe_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+
+            var caminhoDestino = Path.Combine(PastaNotasFiscais, nomeSeguro);
+            using (var stream = new FileStream(caminhoDestino, FileMode.Create, FileAccess.Write))
+            {
+                await arquivo.CopyToAsync(stream);
+            }
+
+            return nomeSeguro;
         }
 
         private bool IsAjaxRequest => Request.Headers["X-Requested-With"] == "XMLHttpRequest";
@@ -118,14 +141,23 @@ namespace GestorContas.Web.Controllers
         // POST: Prefeituras/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente,ClienteId")] Prefeitura prefeitura)
+        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente,ClienteId")] Prefeitura prefeitura, IFormFile? arquivoNotaFiscal)
         {
             prefeitura.Data = DateTime.Now; // Data de auditoria: data do cadastro
             prefeitura.ConsiderarNoFaturamentoMei = prefeitura.Entrada;
             prefeitura.RecebidoEfetivamente = prefeitura.Entrada && prefeitura.RecebidoEfetivamente;
             prefeitura.DataRecebimentoEfetivo = prefeitura.RecebidoEfetivamente ? DateTime.Today : null;
+
             if (ModelState.IsValid)
             {
+                var nomeArquivo = await SalvarArquivoNotaFiscalAsync(arquivoNotaFiscal);
+                if (!string.IsNullOrWhiteSpace(nomeArquivo))
+                {
+                    prefeitura.ArquivoNotaFiscal = nomeArquivo;
+                    prefeitura.NotaFiscalEmitida = true;
+                    prefeitura.DataEmissaoNota = DateTime.Today;
+                }
+
                 _context.Add(prefeitura);
                 await _context.SaveChangesAsync();
                 TempData["MensagemSucesso"] = "Registro salvo com sucesso!";
@@ -161,7 +193,7 @@ namespace GestorContas.Web.Controllers
         // POST: Prefeituras/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente,ClienteId")] Prefeitura prefeitura)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente,ClienteId")] Prefeitura prefeitura, IFormFile? arquivoNotaFiscal)
         {
             if (id != prefeitura.Id) return NotFound();
 
@@ -176,14 +208,23 @@ namespace GestorContas.Web.Controllers
                     if (original != null)
                     {
                         prefeitura.Data = original.Data;
-                        prefeitura.ConsiderarNoFaturamentoMei = prefeitura.Entrada && original.ConsiderarNoFaturamentoMei;
-                        prefeitura.NotaFiscalEmitida = prefeitura.Entrada && original.NotaFiscalEmitida;
-                        prefeitura.NumeroNotaFiscal = prefeitura.Entrada ? original.NumeroNotaFiscal : null;
-                        prefeitura.DataEmissaoNota = prefeitura.Entrada ? original.DataEmissaoNota : null;
+                        prefeitura.ConsiderarNoFaturamentoMei = original.ConsiderarNoFaturamentoMei;
+                        prefeitura.NotaFiscalEmitida = original.NotaFiscalEmitida;
+                        prefeitura.NumeroNotaFiscal = original.NumeroNotaFiscal;
+                        prefeitura.DataEmissaoNota = original.DataEmissaoNota;
+                        prefeitura.ArquivoNotaFiscal = original.ArquivoNotaFiscal;
                         prefeitura.RecebidoEfetivamente = prefeitura.Entrada && prefeitura.RecebidoEfetivamente;
                         prefeitura.DataRecebimentoEfetivo = prefeitura.RecebidoEfetivamente
                             ? (original.DataRecebimentoEfetivo ?? DateTime.Today)
                             : null;
+                    }
+
+                    var nomeArquivo = await SalvarArquivoNotaFiscalAsync(arquivoNotaFiscal);
+                    if (!string.IsNullOrWhiteSpace(nomeArquivo))
+                    {
+                        prefeitura.ArquivoNotaFiscal = nomeArquivo;
+                        prefeitura.NotaFiscalEmitida = true;
+                        prefeitura.DataEmissaoNota ??= DateTime.Today;
                     }
 
                     _context.Update(prefeitura);
@@ -274,6 +315,31 @@ namespace GestorContas.Web.Controllers
                 return Json(new { success = true });
 
             return RedirectToAction(nameof(Index));
+        }
+
+        // GET: Prefeituras/BaixarNotaFiscal/5
+        public async Task<IActionResult> BaixarNotaFiscal(int id)
+        {
+            var prefeitura = await _context.Prefeituras.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
+            if (prefeitura == null || string.IsNullOrWhiteSpace(prefeitura.ArquivoNotaFiscal))
+                return NotFound();
+
+            var nomeSeguro = Path.GetFileName(prefeitura.ArquivoNotaFiscal);
+            var caminhoCompleto = Path.Combine(PastaNotasFiscais, nomeSeguro);
+            if (!System.IO.File.Exists(caminhoCompleto))
+                return NotFound("Arquivo da nota fiscal não encontrado.");
+
+            var ext = Path.GetExtension(nomeSeguro).ToLowerInvariant();
+            var contentType = ext switch
+            {
+                ".pdf" => "application/pdf",
+                ".xml" => "application/xml",
+                ".png" => "image/png",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                _ => "application/octet-stream"
+            };
+
+            return PhysicalFile(caminhoCompleto, contentType, nomeSeguro);
         }
 
         // POST: Prefeituras/ToggleRecebido/5

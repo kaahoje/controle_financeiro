@@ -142,7 +142,8 @@ using (var scope = app.Services.CreateScope())
             ("DataEmissaoNota", "TEXT NULL"),
             ("RecebidoEfetivamente", "INTEGER NOT NULL DEFAULT 0"),
             ("DataRecebimentoEfetivo", "TEXT NULL"),
-            ("ClienteId", "INTEGER NULL")
+            ("ClienteId", "INTEGER NULL"),
+            ("ArquivoNotaFiscal", "TEXT NULL")
         };
 
         foreach (var (nomeCol, defCol) in colunasPrefeituras)

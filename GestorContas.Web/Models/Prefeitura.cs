@@ -37,6 +37,9 @@ namespace GestorContas.Web.Models
         [Display(Name = "Data Emissão NFS-e")]
         public DateTime? DataEmissaoNota { get; set; }
 
+        [Display(Name = "Arquivo da NFS-e")]
+        public string? ArquivoNotaFiscal { get; set; }
+
         [Display(Name = "Liquidado / Recebido?")]
         public bool RecebidoEfetivamente { get; set; } = false;
 
