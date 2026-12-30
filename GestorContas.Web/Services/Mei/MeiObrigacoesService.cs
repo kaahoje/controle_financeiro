@@ -769,10 +769,7 @@ namespace GestorContas.Web.Services.Mei
         }
 
         private static bool EhFaturamentoMeiWm(Prefeitura p) =>
-            !p.Entrada
-            && p.Cliente != null
-            && !string.IsNullOrWhiteSpace(p.Cliente.Nome)
-            && p.Cliente.Nome.Contains("WM", StringComparison.OrdinalIgnoreCase);
+            !p.Entrada && p.Cliente != null && p.Cliente.ContabilizarNoMei;
 
         public async Task<NotasFiscaisMesViewModel> ObterNotasFiscaisMesAsync(int mes, int ano)
         {

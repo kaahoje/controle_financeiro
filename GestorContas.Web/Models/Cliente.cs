@@ -15,6 +15,9 @@ namespace GestorContas.Web.Models
         [Display(Name = "Ativo")]
         public bool Ativo { get; set; } = true;
 
+        [Display(Name = "Conta no limite do MEI / Empresa?")]
+        public bool ContabilizarNoMei { get; set; } = false;
+
         [Display(Name = "Data de Cadastro")]
         public DateTime DataCadastro { get; set; } = DateTime.Now;
 

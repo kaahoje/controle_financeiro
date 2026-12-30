@@ -40,6 +40,7 @@
                             <tr>
                                 <th>Nome</th>
                                 <th class="text-center">Status</th>
+                                <th class="text-center">Faturamento MEI</th>
                                 <th class="text-center">Registros Vinculados</th>
                                 <th class="text-center">Ações</th>
                             </tr>
@@ -57,6 +58,16 @@
                                         else
                                         {
                                             <span class="badge bg-secondary">Inativo</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        @if (item.ContabilizarNoMei)
+                                        {
+                                            <span class="badge bg-primary">Sim</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-light text-muted border">Não</span>
                                         }
                                     </td>
                                     <td class="text-center">

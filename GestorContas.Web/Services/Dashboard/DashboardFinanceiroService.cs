@@ -401,12 +401,9 @@ namespace GestorContas.Web.Services.Dashboard
             };
 
             // 5. Governança Corporativa PJ / MEI & Recebíveis de Prefeituras
-            // Faturamento MEI considera apenas os lançamentos do grupo "Pagamentos" (Entrada = false) do cliente WM
+            // Faturamento MEI considera apenas os lançamentos do grupo "Pagamentos" (Entrada = false) de clientes marcados com ContabilizarNoMei
             static bool EhFaturamentoMeiWm(Prefeitura p) =>
-                !p.Entrada
-                && p.Cliente != null
-                && !string.IsNullOrWhiteSpace(p.Cliente.Nome)
-                && p.Cliente.Nome.Contains("WM", StringComparison.OrdinalIgnoreCase);
+                !p.Entrada && p.Cliente != null && p.Cliente.ContabilizarNoMei;
 
             var limiteMei = meiConfig?.LimiteAnualFaturamento > 0 ? meiConfig.LimiteAnualFaturamento : 81000m;
             decimal faturamentoMeiAno = 0m;

@@ -35,7 +35,7 @@ namespace GestorContas.Web.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Nome,Ativo")] Cliente cliente)
+        public async Task<IActionResult> Create([Bind("Id,Nome,Ativo,ContabilizarNoMei")] Cliente cliente)
         {
             cliente.DataCadastro = DateTime.Now;
             if (ModelState.IsValid)
@@ -71,7 +71,7 @@ namespace GestorContas.Web.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Nome,Ativo")] Cliente cliente)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Nome,Ativo,ContabilizarNoMei")] Cliente cliente)
         {
             if (id != cliente.Id) return NotFound();
 

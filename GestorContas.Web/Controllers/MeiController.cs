@@ -232,10 +232,7 @@ namespace GestorContas.Web.Controllers
                 await _context.SaveChangesAsync();
 
                 var itensMei = registros
-                    .Where(r => !r.Entrada
-                                && r.Cliente != null
-                                && !string.IsNullOrWhiteSpace(r.Cliente.Nome)
-                                && r.Cliente.Nome.Contains("WM", StringComparison.OrdinalIgnoreCase))
+                    .Where(r => !r.Entrada && r.Cliente != null && r.Cliente.ContabilizarNoMei)
                     .ToList();
                 var todasEmitidas = itensMei.Count > 0 && itensMei.All(r => r.NotaFiscalEmitida);
                 await _meiService.SincronizarChecklistPorCodigoAsync(model.Mes, model.Ano, "NFSE_PREFEITURAS", todasEmitidas);

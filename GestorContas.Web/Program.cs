@@ -129,9 +129,21 @@ using (var scope = app.Services.CreateScope())
                 Id INTEGER PRIMARY KEY AUTOINCREMENT,
                 Nome TEXT NOT NULL,
                 Ativo INTEGER NOT NULL DEFAULT 1,
+                ContabilizarNoMei INTEGER NOT NULL DEFAULT 0,
                 DataCadastro TEXT NOT NULL
             );
         ");
+
+        // Coluna ContabilizarNoMei em Clientes (migração idempotente)
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT ContabilizarNoMei FROM Clientes LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE Clientes ADD COLUMN ContabilizarNoMei INTEGER NOT NULL DEFAULT 0;");
+            context.Database.ExecuteSqlRaw("UPDATE Clientes SET ContabilizarNoMei = 1 WHERE UPPER(Nome) LIKE '%WM%';");
+        }
 
         // Novas colunas em Prefeituras para vínculo com faturamento MEI, NFS-e, recebimento efetivo e cliente
         var colunasPrefeituras = new (string Nome, string Definicao)[]
