@@ -211,7 +211,10 @@ namespace GestorContas.Web.Controllers
             if (model.Itens != null && model.Itens.Any())
             {
                 var ids = model.Itens.Select(i => i.Id).ToList();
-                var registros = await _context.Prefeituras.Where(p => ids.Contains(p.Id)).ToListAsync();
+                var registros = await _context.Prefeituras
+                    .Include(p => p.Cliente)
+                    .Where(p => ids.Contains(p.Id))
+                    .ToListAsync();
 
                 foreach (var item in model.Itens)
                 {
@@ -228,7 +231,12 @@ namespace GestorContas.Web.Controllers
 
                 await _context.SaveChangesAsync();
 
-                var itensMei = registros.Where(r => r.Entrada && r.ConsiderarNoFaturamentoMei).ToList();
+                var itensMei = registros
+                    .Where(r => !r.Entrada
+                                && r.Cliente != null
+                                && !string.IsNullOrWhiteSpace(r.Cliente.Nome)
+                                && r.Cliente.Nome.Contains("WM", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
                 var todasEmitidas = itensMei.Count > 0 && itensMei.All(r => r.NotaFiscalEmitida);
                 await _meiService.SincronizarChecklistPorCodigoAsync(model.Mes, model.Ano, "NFSE_PREFEITURAS", todasEmitidas);
             }

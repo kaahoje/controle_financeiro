@@ -102,6 +102,7 @@ namespace GestorContas.Web.Services.Mei
 
             // Consultas necessárias em memória para evitar limitações de Sum(decimal) no SQLite
             var prefeiturasDoAno = await _context.Prefeituras.AsNoTracking()
+                .Include(p => p.Cliente)
                 .Where(p => p.VencimentoDaParcela.HasValue && p.VencimentoDaParcela.Value.Year == anoCal)
                 .ToListAsync();
 
@@ -121,12 +122,12 @@ namespace GestorContas.Web.Services.Mei
                 .ToList();
 
             var recebimentosMeiDoMes = prefeiturasDoMes
-                .Where(p => p.Entrada && p.ConsiderarNoFaturamentoMei)
+                .Where(EhFaturamentoMeiWm)
                 .ToList();
 
-            // Cálculo do teto anual (mês a mês usa o Relatório Mensal se preenchido (>0), senão Recebimentos MEI de Prefeituras)
+            // Cálculo do teto anual (mês a mês usa o Relatório Mensal se preenchido (>0), senão Recebimentos MEI da WM)
             decimal faturamentoPrefeiturasAno = prefeiturasDoAno
-                .Where(p => p.Entrada && p.ConsiderarNoFaturamentoMei)
+                .Where(EhFaturamentoMeiWm)
                 .Sum(p => p.Valor ?? 0m);
 
             decimal faturamentoRelatoriosAno = relatoriosDoAno.Sum(r => r.TotalGeral);
@@ -136,7 +137,7 @@ namespace GestorContas.Web.Services.Mei
             {
                 var relM = relatoriosDoAno.FirstOrDefault(r => r.Mes == m);
                 var prefM = prefeiturasDoAno
-                    .Where(p => p.VencimentoDaParcela!.Value.Month == m && p.Entrada && p.ConsiderarNoFaturamentoMei)
+                    .Where(p => p.VencimentoDaParcela!.Value.Month == m && EhFaturamentoMeiWm(p))
                     .Sum(p => p.Valor ?? 0m);
                 if (relM != null && relM.TotalGeral > 0)
                     faturamentoConsideradoTeto += relM.TotalGeral;
@@ -525,18 +526,14 @@ namespace GestorContas.Web.Services.Mei
                         if (entradasDia.Any())
                         {
                             var totalEnt = entradasDia.Sum(r => r.Valor ?? 0m);
-                            var pendentesNf = entradasDia.Count(r => r.ConsiderarNoFaturamentoMei && !r.NotaFiscalEmitida);
                             diaDto.Eventos.Add(new EventoCalendarioMeiDto
                             {
                                 Tipo = "Recebimento",
                                 Titulo = entradasDia.Count == 1 ? (entradasDia[0].Descricao ?? "Recebimento") : $"{entradasDia.Count} Recebimentos",
-                                Subtitulo = $"{totalEnt.ToString("C", PtBr)}" + (pendentesNf > 0 ? $" • {pendentesNf} sem NFS-e" : " • NFS-e OK"),
-                                CorBadge = pendentesNf > 0 ? "warning" : "success",
+                                Subtitulo = $"{totalEnt.ToString("C", PtBr)}",
+                                CorBadge = "info",
                                 Icone = "bi-cash-coin",
-                                Concluido = pendentesNf == 0,
-                                AcaoModalUrl = $"/Mei/NotasFiscaisMes?mes={mes}&ano={ano}",
-                                AcaoModalTitulo = $"Controle de NFS-e e Recebimentos - {mes:D2}/{ano}",
-                                AcaoModalTamanho = "modal-xl"
+                                Concluido = true
                             });
                         }
 
@@ -544,14 +541,20 @@ namespace GestorContas.Web.Services.Mei
                         if (saidasDia.Any())
                         {
                             var totalSaida = saidasDia.Sum(r => r.Valor ?? 0m);
+                            var itensWmDia = saidasDia.Where(EhFaturamentoMeiWm).ToList();
+                            var pendentesNf = itensWmDia.Count(r => !r.NotaFiscalEmitida);
+                            var temWm = itensWmDia.Any();
                             diaDto.Eventos.Add(new EventoCalendarioMeiDto
                             {
                                 Tipo = "Pagamento",
                                 Titulo = saidasDia.Count == 1 ? (saidasDia[0].Descricao ?? "Pagamento") : $"{saidasDia.Count} Pagamentos",
-                                Subtitulo = totalSaida.ToString("C", PtBr),
-                                CorBadge = "danger",
-                                Icone = "bi-arrow-down-circle",
-                                Concluido = false
+                                Subtitulo = $"{totalSaida.ToString("C", PtBr)}" + (temWm ? (pendentesNf > 0 ? $" • {pendentesNf} sem NFS-e" : " • NFS-e OK") : ""),
+                                CorBadge = temWm ? (pendentesNf > 0 ? "warning" : "success") : "secondary",
+                                Icone = temWm ? "bi-receipt" : "bi-arrow-up-right-circle",
+                                Concluido = !temWm || pendentesNf == 0,
+                                AcaoModalUrl = temWm ? $"/Mei/NotasFiscaisMes?mes={mes}&ano={ano}" : null,
+                                AcaoModalTitulo = temWm ? $"Controle de NFS-e (WM) - {mes:D2}/{ano}" : null,
+                                AcaoModalTamanho = temWm ? "modal-xl" : null
                             });
                         }
 
@@ -684,13 +687,14 @@ namespace GestorContas.Web.Services.Mei
                 .FirstOrDefaultAsync(r => r.Mes == mes && r.Ano == ano);
 
             var regsMes = await _context.Prefeituras.AsNoTracking()
+                .Include(p => p.Cliente)
                 .Where(p => p.VencimentoDaParcela.HasValue &&
                             p.VencimentoDaParcela.Value.Month == mes &&
                             p.VencimentoDaParcela.Value.Year == ano)
                 .OrderBy(p => p.VencimentoDaParcela)
                 .ToListAsync();
 
-            var recebimentosMei = regsMes.Where(p => p.Entrada && p.ConsiderarNoFaturamentoMei).ToList();
+            var recebimentosMei = regsMes.Where(EhFaturamentoMeiWm).ToList();
             var totalComNota = recebimentosMei.Where(p => p.NotaFiscalEmitida).Sum(p => p.Valor ?? 0m);
             var totalSemNota = recebimentosMei.Where(p => !p.NotaFiscalEmitida).Sum(p => p.Valor ?? 0m);
             var totalPagamentos = regsMes.Where(p => !p.Entrada).Sum(p => p.Valor ?? 0m);
@@ -764,16 +768,25 @@ namespace GestorContas.Web.Services.Mei
             };
         }
 
+        private static bool EhFaturamentoMeiWm(Prefeitura p) =>
+            !p.Entrada
+            && p.Cliente != null
+            && !string.IsNullOrWhiteSpace(p.Cliente.Nome)
+            && p.Cliente.Nome.Contains("WM", StringComparison.OrdinalIgnoreCase);
+
         public async Task<NotasFiscaisMesViewModel> ObterNotasFiscaisMesAsync(int mes, int ano)
         {
-            var recebimentos = await _context.Prefeituras.AsNoTracking()
-                .Where(p => p.Entrada &&
+            var registrosMes = await _context.Prefeituras.AsNoTracking()
+                .Include(p => p.Cliente)
+                .Where(p => !p.Entrada &&
                             p.VencimentoDaParcela.HasValue &&
                             p.VencimentoDaParcela.Value.Month == mes &&
                             p.VencimentoDaParcela.Value.Year == ano)
                 .OrderBy(p => p.VencimentoDaParcela)
                 .ThenBy(p => p.Descricao)
                 .ToListAsync();
+
+            var recebimentos = registrosMes.Where(EhFaturamentoMeiWm).ToList();
 
             return new NotasFiscaisMesViewModel
             {
