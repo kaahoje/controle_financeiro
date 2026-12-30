@@ -401,10 +401,6 @@ namespace GestorContas.Web.Services.Dashboard
             };
 
             // 5. Governança Corporativa PJ / MEI & Recebíveis de Prefeituras
-            // Faturamento MEI considera apenas os lançamentos do grupo "Pagamentos" (Entrada = false) de clientes marcados com ContabilizarNoMei
-            static bool EhFaturamentoMeiWm(Prefeitura p) =>
-                !p.Entrada && p.Cliente != null && p.Cliente.ContabilizarNoMei;
-
             var limiteMei = meiConfig?.LimiteAnualFaturamento > 0 ? meiConfig.LimiteAnualFaturamento : 81000m;
             decimal faturamentoMeiAno = 0m;
             int mesesComFaturamentoMei = 0;
@@ -413,10 +409,10 @@ namespace GestorContas.Web.Services.Dashboard
             {
                 var relMes = meiRelatoriosAno.FirstOrDefault(r => r.Mes == m)?.TotalGeral ?? 0m;
                 var prefMes = prefeituras
-                    .Where(EhFaturamentoMeiWm)
+                    .Where(Mei.MeiObrigacoesService.EhFaturamentoMeiCliente)
                     .Where(p =>
                     {
-                        var dtRef = p.DataRecebimentoEfetivo ?? p.VencimentoDaParcela ?? p.Data;
+                        var dtRef = Mei.MeiObrigacoesService.ObterDataCompetenciaMei(p);
                         return dtRef.HasValue && dtRef.Value.Year == anoRef && dtRef.Value.Month == m;
                     })
                     .Sum(p => p.Valor ?? 0m);
@@ -447,7 +443,7 @@ namespace GestorContas.Web.Services.Dashboard
                 .ToList();
 
             var nfPendentes = prefeituras
-                .Where(p => EhFaturamentoMeiWm(p) && !p.NotaFiscalEmitida)
+                .Where(p => Mei.MeiObrigacoesService.EhFaturamentoMeiCliente(p) && !p.NotaFiscalEmitida && string.IsNullOrWhiteSpace(p.ArquivoNotaFiscal))
                 .Count();
 
             var dasMesRef = meiDasAno.FirstOrDefault(d => d.MesCompetencia == mesRef);

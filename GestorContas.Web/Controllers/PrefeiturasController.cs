@@ -97,6 +97,24 @@ namespace GestorContas.Web.Controllers
                 _ => "application/octet-stream"
             };
 
+        private static DateTime? ExtrairDataDoNomeArquivo(string? nomeArquivo)
+        {
+            if (string.IsNullOrWhiteSpace(nomeArquivo))
+                return null;
+
+            var m = System.Text.RegularExpressions.Regex.Match(nomeArquivo, @"\b(\d{2})[-_](\d{2})[-_](20\d{2})\b");
+            if (m.Success
+                && int.TryParse(m.Groups[1].Value, out var dia)
+                && int.TryParse(m.Groups[2].Value, out var mes)
+                && int.TryParse(m.Groups[3].Value, out var ano)
+                && dia >= 1 && dia <= 31 && mes >= 1 && mes <= 12)
+            {
+                try { return new DateTime(ano, mes, dia); } catch { }
+            }
+
+            return null;
+        }
+
         private bool IsAjaxRequest => Request.Headers["X-Requested-With"] == "XMLHttpRequest";
 
         // GET: Prefeituras
@@ -202,7 +220,10 @@ namespace GestorContas.Web.Controllers
         public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente,ClienteId")] Prefeitura prefeitura, IFormFile? arquivoNotaFiscal)
         {
             prefeitura.Data = DateTime.Now; // Data de auditoria: data do cadastro
-            prefeitura.ConsiderarNoFaturamentoMei = prefeitura.Entrada;
+            var clienteContabilizaMei = !prefeitura.Entrada && prefeitura.ClienteId.HasValue
+                && await _context.Clientes.AsNoTracking()
+                    .AnyAsync(c => c.Id == prefeitura.ClienteId.Value && c.ContabilizarNoMei);
+            prefeitura.ConsiderarNoFaturamentoMei = clienteContabilizaMei;
             prefeitura.RecebidoEfetivamente = prefeitura.Entrada && prefeitura.RecebidoEfetivamente;
             prefeitura.DataRecebimentoEfetivo = prefeitura.RecebidoEfetivamente ? DateTime.Today : null;
 
@@ -213,7 +234,7 @@ namespace GestorContas.Web.Controllers
                 {
                     prefeitura.ArquivoNotaFiscal = nomeArquivo;
                     prefeitura.NotaFiscalEmitida = true;
-                    prefeitura.DataEmissaoNota = DateTime.Today;
+                    prefeitura.DataEmissaoNota = ExtrairDataDoNomeArquivo(arquivoNotaFiscal?.FileName) ?? DateTime.Today;
                 }
 
                 _context.Add(prefeitura);
@@ -282,7 +303,7 @@ namespace GestorContas.Web.Controllers
                     {
                         prefeitura.ArquivoNotaFiscal = nomeArquivo;
                         prefeitura.NotaFiscalEmitida = true;
-                        prefeitura.DataEmissaoNota ??= DateTime.Today;
+                        prefeitura.DataEmissaoNota ??= ExtrairDataDoNomeArquivo(arquivoNotaFiscal?.FileName) ?? DateTime.Today;
                     }
 
                     _context.Update(prefeitura);
