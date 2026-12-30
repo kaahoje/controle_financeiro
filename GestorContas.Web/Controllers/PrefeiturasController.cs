@@ -10,20 +10,22 @@ namespace GestorContas.Web.Controllers
     public class PrefeiturasController : Controller
     {
         private readonly AppDbContext _context;
-        private const string PastaNotasFiscais = @"C:\Users\adail\OneDrive\MEI\Clientes\WM Tecnologia\Notas";
+        private readonly string _pastaNotasFiscais;
+        private const string PastaNotasFiscaisPadrao = @"G:\Meu Drive\MEI\Clientes\WM Tecnologia\Notas";
 
-        public PrefeiturasController(AppDbContext context)
+        public PrefeiturasController(AppDbContext context, IConfiguration configuration)
         {
             _context = context;
+            _pastaNotasFiscais = configuration["Armazenamento:PastaNotasFiscais"] ?? PastaNotasFiscaisPadrao;
         }
 
-        private static async Task<string?> SalvarArquivoNotaFiscalAsync(IFormFile? arquivo, int? ano = null)
+        private async Task<string?> SalvarArquivoNotaFiscalAsync(IFormFile? arquivo, int? ano = null)
         {
             if (arquivo == null || arquivo.Length == 0)
                 return null;
 
             var anoPasta = (ano.HasValue && ano.Value > 2000) ? ano.Value.ToString() : DateTime.Today.Year.ToString();
-            var pastaDestino = Path.Combine(PastaNotasFiscais, anoPasta);
+            var pastaDestino = Path.Combine(_pastaNotasFiscais, anoPasta);
             Directory.CreateDirectory(pastaDestino);
 
             var nomeOriginal = Path.GetFileName(arquivo.FileName);
@@ -41,14 +43,14 @@ namespace GestorContas.Web.Controllers
             return $"{anoPasta}/{nomeSeguro}";
         }
 
-        private static string? ResolverCaminhoNotaFiscal(string? arquivoRelativo)
+        private string? ResolverCaminhoNotaFiscal(string? arquivoRelativo)
         {
             if (string.IsNullOrWhiteSpace(arquivoRelativo))
                 return null;
 
-            var baseDir = Path.GetFullPath(PastaNotasFiscais).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var baseDir = Path.GetFullPath(_pastaNotasFiscais).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             var relativoNormalizado = arquivoRelativo.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
-            var caminhoCompleto = Path.GetFullPath(Path.Combine(PastaNotasFiscais, relativoNormalizado));
+            var caminhoCompleto = Path.GetFullPath(Path.Combine(_pastaNotasFiscais, relativoNormalizado));
 
             if (!caminhoCompleto.StartsWith(baseDir, StringComparison.OrdinalIgnoreCase))
                 return null;
