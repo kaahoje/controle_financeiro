@@ -161,7 +161,7 @@ namespace GestorContas.Web.Controllers
         // POST: Lancamentos/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Tipo,Data,CategoriaId,ContaId")] Lancamento lancamento)
+        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Tipo,Data,CategoriaId,ContaId,EhRetiradaLucro")] Lancamento lancamento)
         {
             if (ModelState.IsValid)
             {
@@ -208,7 +208,7 @@ namespace GestorContas.Web.Controllers
         // POST: Lancamentos/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Tipo,Data,CategoriaId,ContaId")] Lancamento lancamento)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Tipo,Data,CategoriaId,ContaId,EhRetiradaLucro")] Lancamento lancamento)
         {
             if (id != lancamento.Id)
             {

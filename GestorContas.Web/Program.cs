@@ -145,6 +145,16 @@ using (var scope = app.Services.CreateScope())
             context.Database.ExecuteSqlRaw("UPDATE Clientes SET ContabilizarNoMei = 1 WHERE UPPER(Nome) LIKE '%WM%';");
         }
 
+        // Coluna EhRetiradaLucro em Lancamentos (migração idempotente)
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT EhRetiradaLucro FROM Lancamentos LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE Lancamentos ADD COLUMN EhRetiradaLucro INTEGER NOT NULL DEFAULT 0;");
+        }
+
         // Novas colunas em Prefeituras para vínculo com faturamento MEI, NFS-e, recebimento efetivo e cliente
         var colunasPrefeituras = new (string Nome, string Definicao)[]
         {

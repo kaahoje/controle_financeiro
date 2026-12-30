@@ -49,5 +49,8 @@ namespace GestorContas.Web.Models
         // Navigation property
         [Display(Name = "Conta")]
         public Conta? Conta { get; set; }
+
+        [Display(Name = "Retirada / Remessa de Lucro (PJ → PF)")]
+        public bool EhRetiradaLucro { get; set; } = false;
     }
 }

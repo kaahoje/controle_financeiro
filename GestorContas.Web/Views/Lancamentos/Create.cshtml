@@ -73,6 +73,17 @@
                         <span asp-validation-for="ContaId" class="text-danger small"></span>
                     </div>
                 </div>
+
+                <!-- Retirada / Remessa de Lucro -->
+                <div class="col-12">
+                    <div class="form-check form-switch mt-1">
+                        <input class="form-check-input" type="checkbox" asp-for="EhRetiradaLucro" id="modal_retirada_lucro" />
+                        <label class="form-check-label fw-bold" for="modal_retirada_lucro">
+                            Retirada / Remessa de Lucro (PJ → PF)
+                            <small class="text-muted fw-normal d-block">Marque quando for retirada de lucro ou gasto pessoal pago na conta PJ (não entra como despesa dedutível do MEI).</small>
+                        </label>
+                    </div>
+                </div>
             </div>
 
             <hr class="my-4">
@@ -165,6 +176,15 @@ else
                                         </select>
                                         <label asp-for="ContaId"><i class="bi bi-wallet2"></i> Conta</label>
                                         <span asp-validation-for="ContaId" class="text-danger small"></span>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check form-switch mt-1">
+                                        <input class="form-check-input" type="checkbox" asp-for="EhRetiradaLucro" id="retirada_lucro" />
+                                        <label class="form-check-label fw-bold" for="retirada_lucro">
+                                            Retirada / Remessa de Lucro (PJ → PF)
+                                            <small class="text-muted fw-normal d-block">Marque quando for retirada de lucro ou gasto pessoal pago na conta PJ (não entra como despesa dedutível do MEI).</small>
+                                        </label>
                                     </div>
                                 </div>
                             </div>

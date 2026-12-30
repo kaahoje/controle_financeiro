@@ -716,6 +716,7 @@ namespace GestorContas.Web.Services.Mei
                 .Include(l => l.Conta)
                 .Include(l => l.Categoria)
                 .Where(l => l.Tipo == TipoLancamento.Saida
+                            && !l.EhRetiradaLucro
                             && l.Data.Year == ano
                             && l.Data.Month == mes
                             && l.Conta != null

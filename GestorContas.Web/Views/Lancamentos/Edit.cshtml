@@ -62,6 +62,15 @@
                         <span asp-validation-for="ContaId" class="text-danger small"></span>
                     </div>
                 </div>
+                <div class="col-12">
+                    <div class="form-check form-switch mt-1">
+                        <input class="form-check-input" type="checkbox" asp-for="EhRetiradaLucro" id="modal_edit_retirada_lucro" />
+                        <label class="form-check-label fw-bold" for="modal_edit_retirada_lucro">
+                            Retirada / Remessa de Lucro (PJ → PF)
+                            <small class="text-muted fw-normal d-block">Marque quando for retirada de lucro ou gasto pessoal pago na conta PJ (não entra como despesa dedutível do MEI).</small>
+                        </label>
+                    </div>
+                </div>
             </div>
             <hr class="my-4">
             <div class="d-flex justify-content-end">
@@ -143,6 +152,15 @@ else
                                     <div class="form-floating">
                                         <select asp-for="ContaId" class="form-select" asp-items="ViewBag.ContaId"></select>
                                         <label asp-for="ContaId">Conta</label>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check form-switch mt-1">
+                                        <input class="form-check-input" type="checkbox" asp-for="EhRetiradaLucro" id="edit_retirada_lucro" />
+                                        <label class="form-check-label fw-bold" for="edit_retirada_lucro">
+                                            Retirada / Remessa de Lucro (PJ → PF)
+                                            <small class="text-muted fw-normal d-block">Marque quando for retirada de lucro ou gasto pessoal pago na conta PJ (não entra como despesa dedutível do MEI).</small>
+                                        </label>
                                     </div>
                                 </div>
                             </div>
