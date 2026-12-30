@@ -11,12 +11,15 @@ namespace GestorContas.Web.Controllers
     {
         private readonly AppDbContext _context;
         private readonly string _pastaNotasFiscais;
+        private readonly string _pastaNotasEspelhoLocal;
         private const string PastaNotasFiscaisPadrao = @"G:\Meu Drive\MEI\Clientes\WM Tecnologia\Notas";
 
-        public PrefeiturasController(AppDbContext context, IConfiguration configuration)
+        public PrefeiturasController(AppDbContext context, IConfiguration configuration, IWebHostEnvironment env)
         {
             _context = context;
             _pastaNotasFiscais = configuration["Armazenamento:PastaNotasFiscais"] ?? PastaNotasFiscaisPadrao;
+            _pastaNotasEspelhoLocal = configuration["Armazenamento:PastaNotasEspelhoLocal"]
+                ?? Path.Combine(env.ContentRootPath, "NotasMei");
         }
 
         private async Task<string?> SalvarArquivoNotaFiscalAsync(IFormFile? arquivo, int? ano = null)
@@ -25,22 +28,54 @@ namespace GestorContas.Web.Controllers
                 return null;
 
             var anoPasta = (ano.HasValue && ano.Value > 2000) ? ano.Value.ToString() : DateTime.Today.Year.ToString();
-            var pastaDestino = Path.Combine(_pastaNotasFiscais, anoPasta);
-            Directory.CreateDirectory(pastaDestino);
-
             var nomeOriginal = Path.GetFileName(arquivo.FileName);
             var invalidChars = Path.GetInvalidFileNameChars();
             var nomeSeguro = string.Concat(nomeOriginal.Select(c => invalidChars.Contains(c) ? '_' : c)).Trim();
             if (string.IsNullOrWhiteSpace(nomeSeguro))
                 nomeSeguro = $"NFSe_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
 
-            var caminhoDestino = Path.Combine(pastaDestino, nomeSeguro);
-            using (var stream = new FileStream(caminhoDestino, FileMode.Create, FileAccess.Write))
+            using var ms = new MemoryStream();
+            await arquivo.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+
+            var pastaEspelho = Path.Combine(_pastaNotasEspelhoLocal, anoPasta);
+            Directory.CreateDirectory(pastaEspelho);
+            await System.IO.File.WriteAllBytesAsync(Path.Combine(pastaEspelho, nomeSeguro), bytes);
+
+            try
             {
-                await arquivo.CopyToAsync(stream);
+                var pastaGDrive = Path.Combine(_pastaNotasFiscais, anoPasta);
+                Directory.CreateDirectory(pastaGDrive);
+                await System.IO.File.WriteAllBytesAsync(Path.Combine(pastaGDrive, nomeSeguro), bytes);
+            }
+            catch
+            {
+                // Sincronizado pela tarefa agendada caso o AppPool do IIS não tenha acesso direto ao volume G:
             }
 
             return $"{anoPasta}/{nomeSeguro}";
+        }
+
+        private static string? TentarResolverEmBase(string pastaBase, string arquivoRelativo)
+        {
+            if (string.IsNullOrWhiteSpace(pastaBase))
+                return null;
+
+            try
+            {
+                var baseDir = Path.GetFullPath(pastaBase).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                var relativoNormalizado = arquivoRelativo.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
+                var caminhoCompleto = Path.GetFullPath(Path.Combine(pastaBase, relativoNormalizado));
+
+                if (!caminhoCompleto.StartsWith(baseDir, StringComparison.OrdinalIgnoreCase))
+                    return null;
+
+                return System.IO.File.Exists(caminhoCompleto) ? caminhoCompleto : null;
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private string? ResolverCaminhoNotaFiscal(string? arquivoRelativo)
@@ -48,14 +83,8 @@ namespace GestorContas.Web.Controllers
             if (string.IsNullOrWhiteSpace(arquivoRelativo))
                 return null;
 
-            var baseDir = Path.GetFullPath(_pastaNotasFiscais).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            var relativoNormalizado = arquivoRelativo.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
-            var caminhoCompleto = Path.GetFullPath(Path.Combine(_pastaNotasFiscais, relativoNormalizado));
-
-            if (!caminhoCompleto.StartsWith(baseDir, StringComparison.OrdinalIgnoreCase))
-                return null;
-
-            return System.IO.File.Exists(caminhoCompleto) ? caminhoCompleto : null;
+            return TentarResolverEmBase(_pastaNotasFiscais, arquivoRelativo)
+                ?? TentarResolverEmBase(_pastaNotasEspelhoLocal, arquivoRelativo);
         }
 
         private static string ObterContentTypeNota(string caminhoArquivo) =>
