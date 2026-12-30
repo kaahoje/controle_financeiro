@@ -801,7 +801,8 @@ namespace GestorContas.Web.Services.Mei
                     NumeroNotaFiscal = p.NumeroNotaFiscal,
                     DataEmissaoNota = p.DataEmissaoNota,
                     RecebidoEfetivamente = p.RecebidoEfetivamente,
-                    DataRecebimentoEfetivo = p.DataRecebimentoEfetivo
+                    DataRecebimentoEfetivo = p.DataRecebimentoEfetivo,
+                    ArquivoNotaFiscal = p.ArquivoNotaFiscal
                 }).ToList()
             };
         }

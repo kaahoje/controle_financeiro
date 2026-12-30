@@ -150,6 +150,7 @@ namespace GestorContas.Web.Models.ViewModels
         public DateTime? DataEmissaoNota { get; set; }
         public bool RecebidoEfetivamente { get; set; }
         public DateTime? DataRecebimentoEfetivo { get; set; }
+        public string? ArquivoNotaFiscal { get; set; }
     }
 
     public class DeclaracaoAnualMeiFormViewModel

@@ -146,6 +146,28 @@ $(document).ready(function () {
     });
 
     // Delegar eventos de replicação para qualquer tela (caso necessário no futuro)
+    $(document).on('click', '.btn-visualizar-nf', function (e) {
+        e.preventDefault();
+        const btn = $(this);
+        const url = btn.data('url');
+        const downloadUrl = btn.data('download-url');
+        const titulo = btn.data('titulo') || 'Nota Fiscal Emitida';
+
+        $('#modalVisualizarNfTitulo').text(titulo);
+        $('#iframeVisualizarNf').attr('src', url);
+        $('#btnBaixarNfModal').attr('href', downloadUrl);
+        $('#btnAbrirNovaAbaNfModal').attr('href', url);
+
+        const modalEl = document.getElementById('modalVisualizarNotaFiscal');
+        if (modalEl) {
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+    });
+
+    $(document).on('hidden.bs.modal', '#modalVisualizarNotaFiscal', function () {
+        $('#iframeVisualizarNf').attr('src', 'about:blank');
+    });
+
     $(document).on('submit', '.form-ajax-replicate', function (e) {
         e.preventDefault();
         const form = $(this);

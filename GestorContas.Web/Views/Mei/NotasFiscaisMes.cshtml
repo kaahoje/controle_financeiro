@@ -47,6 +47,7 @@
                             <th style="width: 135px;">Data Emissão</th>
                             <th class="text-center">Recebido?</th>
                             <th style="width: 135px;">Data Receb.</th>
+                            <th class="text-center">PDF</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -77,6 +78,23 @@
                                 </td>
                                 <td>
                                     <input type="date" class="form-control form-control-sm inp-data-receb" name="Itens[@i].DataRecebimentoEfetivo" value="@(item.DataRecebimentoEfetivo?.ToString("yyyy-MM-dd"))" />
+                                </td>
+                                <td class="text-center">
+                                    @if (!string.IsNullOrWhiteSpace(item.ArquivoNotaFiscal))
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-info text-dark fw-semibold btn-visualizar-nf"
+                                                data-url="@Url.Action("VisualizarNotaFiscal", "Prefeituras", new { id = item.Id })"
+                                                data-download-url="@Url.Action("BaixarNotaFiscal", "Prefeituras", new { id = item.Id })"
+                                                data-titulo="Nota Fiscal — @item.Descricao"
+                                                title="Visualizar PDF: @item.ArquivoNotaFiscal">
+                                            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Ver Nota
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">-</span>
+                                    }
                                 </td>
                             </tr>
                         }
