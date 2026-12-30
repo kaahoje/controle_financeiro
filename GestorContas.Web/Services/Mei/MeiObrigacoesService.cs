@@ -810,11 +810,11 @@ namespace GestorContas.Web.Services.Mei
 
         public static DateTime? ObterDataCompetenciaMei(Prefeitura p)
         {
-            if (p.DataEmissaoNota.HasValue)
-                return p.DataEmissaoNota.Value;
-
             if (p.DataRecebimentoEfetivo.HasValue)
                 return p.DataRecebimentoEfetivo.Value;
+
+            if (p.DataEmissaoNota.HasValue)
+                return p.DataEmissaoNota.Value;
 
             if (!string.IsNullOrWhiteSpace(p.Descricao))
             {

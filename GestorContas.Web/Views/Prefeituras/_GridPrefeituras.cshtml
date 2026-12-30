@@ -186,6 +186,12 @@
                                                 </button>
                                             </form>
                                         }
+                                        else if (item.DataRecebimentoEfetivo.HasValue)
+                                        {
+                                            <span class="badge bg-light text-dark border" title="Data real do recebimento">
+                                                <i class="bi bi-calendar-check me-1 text-primary"></i>@item.DataRecebimentoEfetivo.Value.ToString("dd/MM/yyyy")
+                                            </span>
+                                        }
                                         else
                                         {
                                             <span class="text-muted">-</span>

@@ -55,7 +55,15 @@
                         <span asp-validation-for="Entrada" class="text-danger small d-block"></span>
                     </div>
                 </div>
-                <div class="col-12">
+                <div class="col-12" id="wrap_modal_pref_data_recebimento">
+                    <div class="form-floating">
+                        <input asp-for="DataRecebimentoEfetivo" asp-format="{0:yyyy-MM-dd}" class="form-control" id="modal_pref_data_recebimento" type="date" />
+                        <label asp-for="DataRecebimentoEfetivo">Recebimento</label>
+                        <span asp-validation-for="DataRecebimentoEfetivo" class="text-danger small"></span>
+                    </div>
+                    <div class="form-text">Data real em que o pagamento/repasse entrou na conta (usada no fechamento mensal e Anexo X).</div>
+                </div>
+                <div class="col-12" id="wrap_modal_pref_recebido">
                     <div class="form-check form-switch mt-1">
                         <input class="form-check-input" type="checkbox" asp-for="RecebidoEfetivamente" id="modal_pref_recebido">
                         <label class="form-check-label fw-bold" for="modal_pref_recebido">
@@ -77,6 +85,17 @@
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
             </div>
         </form>
+        <script>
+            (function () {
+                function atualizarCamposTipoPrefeitura() {
+                    var ehRecebimento = $('#modal_pref_tipo').is(':checked');
+                    $('#wrap_modal_pref_data_recebimento').toggleClass('d-none', ehRecebimento);
+                    $('#wrap_modal_pref_recebido').toggleClass('d-none', !ehRecebimento);
+                }
+                $('#modal_pref_tipo').off('change.prefTipo').on('change.prefTipo', atualizarCamposTipoPrefeitura);
+                atualizarCamposTipoPrefeitura();
+            })();
+        </script>
     </div>
 }
 else
@@ -130,14 +149,22 @@ else
                                 </div>
                                 <div class="col-12">
                                     <div class="form-check form-switch mt-2">
-                                        <input class="form-check-input" type="checkbox" asp-for="Entrada">
-                                        <label class="form-check-label fw-bold">
+                                        <input class="form-check-input" type="checkbox" asp-for="Entrada" id="pref_tipo_create">
+                                        <label class="form-check-label fw-bold" for="pref_tipo_create">
                                             É Recebimento? <small class="text-muted fw-normal">(Ativado = Recebimento | Desativado = Pagamento)</small>
                                         </label>
                                         <span asp-validation-for="Entrada" class="text-danger small d-block"></span>
                                     </div>
                                 </div>
-                                <div class="col-12">
+                                <div class="col-12" id="wrap_pref_data_recebimento_create">
+                                    <div class="form-floating">
+                                        <input asp-for="DataRecebimentoEfetivo" asp-format="{0:yyyy-MM-dd}" class="form-control" id="pref_data_recebimento_create" type="date" />
+                                        <label asp-for="DataRecebimentoEfetivo">Recebimento</label>
+                                        <span asp-validation-for="DataRecebimentoEfetivo" class="text-danger small"></span>
+                                    </div>
+                                    <div class="form-text">Data real em que o pagamento/repasse entrou na conta (usada no fechamento mensal e Anexo X).</div>
+                                </div>
+                                <div class="col-12" id="wrap_pref_recebido_create">
                                     <div class="form-check form-switch mt-1">
                                         <input class="form-check-input" type="checkbox" asp-for="RecebidoEfetivamente">
                                         <label class="form-check-label fw-bold">
@@ -159,6 +186,19 @@ else
                                 <button type="submit" class="btn btn-success">Salvar Registro</button>
                             </div>
                         </form>
+                        <script>
+                            document.addEventListener('DOMContentLoaded', function () {
+                                var chk = document.getElementById('pref_tipo_create');
+                                var wrapData = document.getElementById('wrap_pref_data_recebimento_create');
+                                var wrapRec = document.getElementById('wrap_pref_recebido_create');
+                                function toggle() {
+                                    if (!chk) return;
+                                    wrapData.classList.toggle('d-none', chk.checked);
+                                    wrapRec.classList.toggle('d-none', !chk.checked);
+                                }
+                                if (chk) { chk.addEventListener('change', toggle); toggle(); }
+                            });
+                        </script>
                     </div>
                 </div>
             </div>

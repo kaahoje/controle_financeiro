@@ -217,7 +217,7 @@ namespace GestorContas.Web.Controllers
         // POST: Prefeituras/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente,ClienteId")] Prefeitura prefeitura, IFormFile? arquivoNotaFiscal)
+        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente,DataRecebimentoEfetivo,ClienteId")] Prefeitura prefeitura, IFormFile? arquivoNotaFiscal)
         {
             prefeitura.Data = DateTime.Now; // Data de auditoria: data do cadastro
             var clienteContabilizaMei = !prefeitura.Entrada && prefeitura.ClienteId.HasValue
@@ -225,7 +225,10 @@ namespace GestorContas.Web.Controllers
                     .AnyAsync(c => c.Id == prefeitura.ClienteId.Value && c.ContabilizarNoMei);
             prefeitura.ConsiderarNoFaturamentoMei = clienteContabilizaMei;
             prefeitura.RecebidoEfetivamente = prefeitura.Entrada && prefeitura.RecebidoEfetivamente;
-            prefeitura.DataRecebimentoEfetivo = prefeitura.RecebidoEfetivamente ? DateTime.Today : null;
+            if (prefeitura.Entrada)
+            {
+                prefeitura.DataRecebimentoEfetivo = prefeitura.RecebidoEfetivamente ? DateTime.Today : null;
+            }
 
             if (ModelState.IsValid)
             {
@@ -272,7 +275,7 @@ namespace GestorContas.Web.Controllers
         // POST: Prefeituras/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente,ClienteId")] Prefeitura prefeitura, IFormFile? arquivoNotaFiscal)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente,DataRecebimentoEfetivo,ClienteId")] Prefeitura prefeitura, IFormFile? arquivoNotaFiscal)
         {
             if (id != prefeitura.Id) return NotFound();
 
@@ -293,9 +296,12 @@ namespace GestorContas.Web.Controllers
                         prefeitura.DataEmissaoNota = original.DataEmissaoNota;
                         prefeitura.ArquivoNotaFiscal = original.ArquivoNotaFiscal;
                         prefeitura.RecebidoEfetivamente = prefeitura.Entrada && prefeitura.RecebidoEfetivamente;
-                        prefeitura.DataRecebimentoEfetivo = prefeitura.RecebidoEfetivamente
-                            ? (original.DataRecebimentoEfetivo ?? DateTime.Today)
-                            : null;
+                        if (prefeitura.Entrada)
+                        {
+                            prefeitura.DataRecebimentoEfetivo = prefeitura.RecebidoEfetivamente
+                                ? (original.DataRecebimentoEfetivo ?? DateTime.Today)
+                                : null;
+                        }
                     }
 
                     var nomeArquivo = await SalvarArquivoNotaFiscalAsync(arquivoNotaFiscal, prefeitura.VencimentoDaParcela?.Year);
