@@ -178,12 +178,12 @@ $(document).ready(function () {
     initAutocomplete('[name="Descricao"]', '/Lancamentos/GetDescricoes');
     initMasks();
 
-    $('#btnBackupDb').on('click', async function () {
+    $('.js-btn-backup-db, #btnBackupDb').on('click', async function () {
         const $btn = $(this);
         const originalHtml = $btn.html();
 
         $btn.prop('disabled', true)
-            .html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Gerando...');
+            .html('<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Gerando...');
 
         try {
             const response = await fetch('/Home/BaixarBackup', { method: 'GET' });
@@ -192,21 +192,21 @@ $(document).ready(function () {
             }
 
             const blob = await response.blob();
-            const suggestedName = response.headers.get('X-Backup-FileName') || 'GestorContas_backup.db';
+            const suggestedName = response.headers.get('X-Backup-FileName') || 'GestorContas_copia.db';
 
             if (window.showSaveFilePicker) {
                 try {
                     const handle = await window.showSaveFilePicker({
                         suggestedName: suggestedName,
                         types: [{
-                            description: 'Banco de Dados SQLite (.db)',
+                            description: 'Arquivo de Cópia de Segurança (.db)',
                             accept: { 'application/octet-stream': ['.db'] }
                         }]
                     });
                     const writable = await handle.createWritable();
                     await writable.write(blob);
                     await writable.close();
-                    showToast(`Backup salvo com sucesso: ${handle.name}`, 'Backup Concluído', 'success');
+                    showToast(`Cópia de segurança salva: ${handle.name}`, 'Cópia Concluída', 'success');
                 } catch (pickerErr) {
                     if (pickerErr && pickerErr.name === 'AbortError') {
                         return; // Usuário cancelou a janela de salvar
@@ -222,11 +222,11 @@ $(document).ready(function () {
                 a.click();
                 a.remove();
                 URL.revokeObjectURL(url);
-                showToast(`Download iniciado: ${suggestedName}`, 'Backup Concluído', 'success');
+                showToast(`Download iniciado: ${suggestedName}`, 'Cópia Concluída', 'success');
             }
         } catch (err) {
-            console.error('Erro no backup:', err);
-            showToast('Não foi possível gerar o backup do banco de dados.', 'Erro', 'danger');
+            console.error('Erro na cópia de segurança:', err);
+            showToast('Não foi possível gerar a cópia de segurança dos seus dados.', 'Erro', 'danger');
         } finally {
             $btn.prop('disabled', false).html(originalHtml);
         }

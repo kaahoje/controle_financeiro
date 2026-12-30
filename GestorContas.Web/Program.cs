@@ -17,6 +17,7 @@ builder.Services.AddDbContext<GestorContas.Web.Data.AppDbContext>(options =>
 builder.Services.AddScoped<GestorContas.Web.Services.Conciliacao.IConciliacaoExtratoStrategy, GestorContas.Web.Services.Conciliacao.MatchExatoConciliacaoStrategy>();
 builder.Services.AddScoped<GestorContas.Web.Services.Conciliacao.IConciliacaoBancariaService, GestorContas.Web.Services.Conciliacao.ConciliacaoBancariaService>();
 builder.Services.AddScoped<GestorContas.Web.Services.Diagnostico.IDiagnosticoFinanceiroService, GestorContas.Web.Services.Diagnostico.DiagnosticoFinanceiroService>();
+builder.Services.AddScoped<GestorContas.Web.Services.Dashboard.IDashboardFinanceiroService, GestorContas.Web.Services.Dashboard.DashboardFinanceiroService>();
 builder.Services.AddScoped<GestorContas.Web.Services.Mei.IMeiObrigacoesService, GestorContas.Web.Services.Mei.MeiObrigacoesService>();
 
 // Data Protection persistente (proteção do segredo TOTP entre reinícios do IIS)

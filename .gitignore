@@ -13,6 +13,8 @@
 **.user
 *.user
 **.db
+**.db-shm
+**.db-wal
 **.bin
 *hash.txt
 **hash.txt

@@ -1,108 +1,458 @@
 @model GestorContas.Web.Models.ViewModels.DashboardViewModel
+@using System.Text.Json
 
 @{
-    ViewData["Title"] = "Dashboard";
+    ViewData["Title"] = "Painel Executivo";
+    var mesesAbrev = new[] { "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez" };
+    var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    var payloadJson = JsonSerializer.Serialize(Model.ChartsPayload, jsonOptions);
+
+    var p = Model.Patrimonio;
+    var ef = Model.Eficiencia;
+    var orc = Model.Orcamento;
+    var risco = Model.Risco;
+    var pj = Model.GovernancaPj;
+    var sc = Model.Score;
+
+    var totalAtivosBarra = p.AtivosTotais > 0 ? p.AtivosTotais : 1m;
+    var pctLiq = Math.Round((p.AtivosLiquidezImediata / totalAtivosBarra) * 100m, 1);
+    var pctRf = Math.Round((p.AtivosRendaFixa / totalAtivosBarra) * 100m, 1);
+    var pctRv = Math.Max(0m, 100m - pctLiq - pctRf);
+
+    var raioScore = 44m;
+    var circunferencia = 2m * (decimal)Math.PI * raioScore;
+    var offsetScore = circunferencia - (circunferencia * sc.NotaGlobal / 100m);
+
+    var pesoMetaWidth = Math.Clamp(ef.TaxaPoupancaPercentual, 0m, 100m);
+    var pesoMeiWidth = Math.Clamp(pj.PercentualTetoMei, 0m, 100m);
 }
 
-<div class="container-fluid">
-    <div id="dashboardContainer">
-        <!-- Header -->
-        <div class="page-header d-flex flex-column mb-4 pb-3 border-bottom">
-            <div class="header-title-container mb-3">
-                <h2 class="h3 fw-bold text-dark mb-0 d-flex align-items-center">
-                    <div class="icon-box bg-primary-subtle text-primary rounded-3 me-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
-                        <i class="bi bi-speedometer2 fs-4"></i>
-                    </div>
-                    <span>Dashboard Financeiro</span>
-                </h2>
+<div id="dashboardContainer">
+    <script type="application/json" id="dashboardPayloadJson">@Html.Raw(payloadJson)</script>
+
+    <!-- Barra de Comando & Seletor Temporal -->
+    <div class="cf-command-bar">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="cf-pill cf-badge-blue">
+                    <i class="bi bi-cpu"></i> Inteligência Patrimonial
+                </span>
+                <span class="cf-pill cf-badge-slate cf-num">
+                    Competência: @Model.PeriodoFormatado
+                </span>
             </div>
-            <div class="header-actions-container">
-                <div class="d-flex flex-column gap-2">
-                    <form id="formFiltroDashboard" method="get" asp-action="Index" class="d-flex flex-wrap gap-2 align-items-center">
-                        <input type="hidden" name="mes" id="filtroMesDashboard" value="@ViewBag.MesSelecionado" />
-                        
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <div class="d-flex align-items-center me-2">
-                                <label class="form-label fw-bold mb-0 me-2 small">Ano:</label>
-                                <select name="ano" id="filtroAnoDashboard" class="form-select form-select-sm" style="min-width: 90px;">
-                                    @for (int ano = DateTime.Today.Year; ano >= DateTime.Today.Year - 5; ano--)
-                                    {
-                                        <option value="@ano" selected="@(ViewBag.AnoSelecionado == ano)">@ano</option>
-                                    }
-                                </select>
-                            </div>
+            <h1 class="h3 fw-bold text-dark mb-0">Cockpit Executivo &amp; Gestão Financeira</h1>
+        </div>
 
-                            <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Seleção de mês">
-                                @{
-                                    var mesesAbrev = new[] { "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez" };
-                                }
-                                @for (int m = 1; m <= 12; m++)
-                                {
-                                    var ativo = ViewBag.MesSelecionado == m;
-                                    <button type="button" 
-                                            class="btn btn-sm btn-mes-filtro @(ativo ? "btn-primary active fw-bold" : "btn-outline-secondary")" 
-                                            data-mes="@m">
-                                        @mesesAbrev[m - 1]
-                                    </button>
-                                }
-                            </div>
-                        </div>                        
-                    </form>
+        <form id="formFiltroDashboard" method="get" asp-action="Index" class="d-flex flex-wrap align-items-center gap-2">
+            <input type="hidden" name="mes" id="filtroMesDashboard" value="@Model.MesSelecionado" />
+            <div class="d-flex align-items-center bg-white border rounded-3 px-2 py-1 shadow-sm">
+                <label for="filtroAnoDashboard" class="small fw-semibold text-muted me-2 mb-0">Ano</label>
+                <select name="ano" id="filtroAnoDashboard" class="form-select form-select-sm border-0 fw-bold p-0 pe-4 shadow-none" style="width: auto;">
+                    @foreach (var anoDisp in Model.AnosDisponiveis)
+                    {
+                        <option value="@anoDisp" selected="@(Model.AnoSelecionado == anoDisp)">@anoDisp</option>
+                    }
+                </select>
+            </div>
 
-                    <p class="lead text-muted mb-0 mt-1">
-                        Resumo financeiro de <strong>@Model.ResumoMensal.MesAno.ToString("MMMM/yyyy")</strong>
-                    </p>
+            <div class="cf-month-strip" role="group" aria-label="Seleção de mês">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    var ativo = Model.MesSelecionado == m;
+                    <button type="button"
+                            class="cf-month-btn btn-mes-filtro @(ativo ? "active" : "")"
+                            data-mes="@m">
+                        @mesesAbrev[m - 1]
+                    </button>
+                }
+            </div>
+        </form>
+    </div>
+
+    <!-- Faixa 1: Hero Banner (Balanço Patrimonial + Score CFO & Radar) -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-7">
+            <div class="cf-hero-networth d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <div class="cf-hero-label">Patrimônio Líquido Próprio (Net Worth)</div>
+                            <div class="cf-hero-value cf-num mt-1">@p.PatrimonioLiquido.ToString("C")</div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <span class="cf-pill @(p.VariacaoPatrimonioMoMPercentual >= 0 ? "bg-success bg-opacity-25 text-white" : "bg-danger bg-opacity-25 text-white") cf-num">
+                                <i class="bi @(p.VariacaoPatrimonioMoMPercentual >= 0 ? "bi-arrow-up-right" : "bi-arrow-down-right")"></i>
+                                @p.VariacaoPatrimonioMoMPercentual.ToString("+0.0;-0.0;0.0")% MoM
+                            </span>
+                            <span class="cf-pill bg-white bg-opacity-10 text-white cf-num">
+                                @p.VariacaoPatrimonio6MPercentual.ToString("+0.0;-0.0;0.0")% (6M)
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mt-3 mb-3">
+                        <div class="col-sm-4">
+                            <div class="p-2 rounded-3" style="background: rgba(255,255,255,0.07);">
+                                <div class="small text-white-50" style="font-size: 0.72rem;">Ativos Totais</div>
+                                <div class="fw-bold cf-num fs-6">@p.AtivosTotais.ToString("C")</div>
+                            </div>
+                        </div>
+                        <div class="col-sm-4">
+                            <div class="p-2 rounded-3" style="background: rgba(255,255,255,0.07);">
+                                <div class="small text-white-50" style="font-size: 0.72rem;">Passivos / Crédito</div>
+                                <div class="fw-bold cf-num fs-6 text-warning">@p.PassivosExigibilidades.ToString("C")</div>
+                            </div>
+                        </div>
+                        <div class="col-sm-4">
+                            <div class="p-2 rounded-3" style="background: rgba(255,255,255,0.07);">
+                                <div class="small text-white-50" style="font-size: 0.72rem;">Índice de Liquidez</div>
+                                <div class="fw-bold cf-num fs-6 text-info">
+                                    @p.IndiceLiquidezPercentual.ToString("N1")%
+                                    <span class="fw-normal text-white-50" style="font-size: 0.7rem;">
+                                        @(p.IndiceSolvencia.HasValue ? $"| Solv. {p.IndiceSolvencia.Value:N2}x" : "| Sem dívidas")
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="d-flex justify-content-between align-items-center small text-white-50 mb-1" style="font-size: 0.74rem;">
+                        <span>Composição dos Ativos (Markowitz)</span>
+                        @if (p.SaldoCustodiaTerceiros != 0)
+                        {
+                            <span class="cf-num" title="Contas marcadas fora do diagnóstico não entram no patrimônio próprio">
+                                <i class="bi bi-people-fill me-1"></i>Custódia/Terceiros isolada: @p.SaldoCustodiaTerceiros.ToString("C")
+                            </span>
+                        }
+                    </div>
+                    <div class="cf-segmented-bar mb-2">
+                        @if (p.AtivosTotais > 0)
+                        {
+                            <div style="width: @pctLiq.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)%; background: #3B82F6;" title="Liquidez Operacional"></div>
+                            <div style="width: @pctRf.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)%; background: #10B981;" title="Renda Fixa & Reserva"></div>
+                            <div style="width: @pctRv.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)%; background: #8B5CF6;" title="Renda Variável & Cripto"></div>
+                        }
+                    </div>
+                    <div class="d-flex flex-wrap gap-3 small" style="font-size: 0.74rem;">
+                        <span><i class="bi bi-circle-fill text-primary me-1" style="font-size: 0.55rem;"></i>Liquidez: <strong class="cf-num">@p.AtivosLiquidezImediata.ToString("C")</strong></span>
+                        <span><i class="bi bi-circle-fill text-success me-1" style="font-size: 0.55rem;"></i>Renda Fixa: <strong class="cf-num">@p.AtivosRendaFixa.ToString("C")</strong></span>
+                        <span><i class="bi bi-circle-fill me-1" style="color: #A78BFA; font-size: 0.55rem;"></i>Variável/Cripto: <strong class="cf-num">@p.AtivosRendaVariavel.ToString("C")</strong></span>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Cards de Resumo Mensal -->
-        <div class="row mb-4 g-3">
-            <div class="col-md-4">
-                <div class="card shadow-sm border-success h-100">
-                    <div class="card-body">
-                        <h6 class="text-muted text-uppercase mb-2">Entradas do Mês</h6>
-                        <div class="d-flex align-items-center">
-                            <div class="display-6 fw-bold text-success me-3">
-                                <i class="bi bi-arrow-up-circle"></i>
+        <div class="col-xl-5">
+            <div class="cf-panel h-100 d-flex flex-column justify-content-between">
+                <div class="cf-panel-header">
+                    <div>
+                        <h2 class="cf-panel-title">Rating de Saúde Financeira (CFO Score)</h2>
+                        <p class="cf-panel-subtitle">Avaliação multicritério em 5 pilares de risco e eficiência</p>
+                    </div>
+                    <span class="cf-pill cf-num fw-bold" style="background: @($"{sc.CorStatus}1A"); color: @sc.CorStatus;">
+                        Rating @sc.Rating
+                    </span>
+                </div>
+                <div class="cf-panel-body">
+                    <div class="row align-items-center g-3">
+                        <div class="col-sm-5 d-flex flex-column align-items-center text-center">
+                            <div class="cf-score-ring-wrap mb-2">
+                                <svg width="112" height="112" viewBox="0 0 112 112">
+                                    <circle cx="56" cy="56" r="@raioScore" fill="none" stroke="#E2E8F0" stroke-width="10" />
+                                    <circle cx="56" cy="56" r="@raioScore" fill="none"
+                                            stroke="@sc.CorStatus" stroke-width="10" stroke-linecap="round"
+                                            stroke-dasharray="@circunferencia.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                            stroke-dashoffset="@offsetScore.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                            transform="rotate(-90 56 56)" />
+                                </svg>
+                                <div class="cf-score-ring-center">
+                                    <span class="fs-3 fw-bold cf-num" style="color: @sc.CorStatus;">@sc.NotaGlobal</span>
+                                    <span class="text-muted" style="font-size: 0.66rem; font-weight: 600;">DE 100</span>
+                                </div>
                             </div>
-                            <div>
-                                <h3 class="fw-bold mb-0 text-success">@Model.ResumoMensal.TotalEntradas.ToString("C")</h3>
-                                <small class="text-muted">Acumulado em @Model.ResumoMensal.MesAno.ToString("MMMM")</small>
+                            <div class="small text-muted px-2" style="font-size: 0.76rem; line-height: 1.35;">
+                                @sc.DiagnosticoCurto
+                            </div>
+                        </div>
+                        <div class="col-sm-7">
+                            <div style="height: 195px;">
+                                <canvas id="chartRadarScore"></canvas>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="col-md-4">
-                <div class="card shadow-sm border-danger h-100">
-                    <div class="card-body">
-                        <h6 class="text-muted text-uppercase mb-2">Saídas do Mês</h6>
-                        <div class="d-flex align-items-center">
-                            <div class="display-6 fw-bold text-danger me-3">
-                                <i class="bi bi-arrow-down-circle"></i>
-                            </div>
-                            <div>
-                                <h3 class="fw-bold mb-0 text-danger">@Model.ResumoMensal.TotalSaidas.ToString("C")</h3>
-                                <small class="text-muted">Acumulado em @Model.ResumoMensal.MesAno.ToString("MMMM")</small>
-                            </div>
+        </div>
+    </div>
+
+    <!-- Faixa 2: 4 KPIs de Alta Performance -->
+    <div class="row g-3 mb-4">
+        <!-- KPI 1: Fluxo de Caixa Livre -->
+        <div class="col-md-6 col-xl-3">
+            <div class="cf-kpi-card">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="cf-kpi-label">Fluxo de Caixa Livre (FCF)</div>
+                        <div class="cf-kpi-value cf-num mt-1 @(ef.FluxoCaixaLivre >= 0 ? "text-dark" : "text-danger")">
+                            @ef.FluxoCaixaLivre.ToString("C")
                         </div>
+                    </div>
+                    <div class="cf-kpi-icon @(ef.FluxoCaixaLivre >= 0 ? "cf-badge-emerald" : "cf-badge-red")">
+                        <i class="bi bi-cash-coin"></i>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between small mb-2 cf-num">
+                    <span class="text-success fw-semibold"><i class="bi bi-arrow-up-short"></i>@ef.EntradasOperacionais.ToString("C")</span>
+                    <span class="text-danger fw-semibold"><i class="bi bi-arrow-down-short"></i>@ef.SaidasOperacionais.ToString("C")</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top small" style="font-size: 0.75rem;">
+                    <span class="text-muted">Índice de Cobertura</span>
+                    <span class="cf-pill @(ef.IndiceCoberturaOperacional >= 1.25m ? "cf-badge-emerald" : (ef.IndiceCoberturaOperacional >= 1m ? "cf-badge-amber" : "cf-badge-red")) cf-num">
+                        @ef.IndiceCoberturaOperacional.ToString("N2")x
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI 2: Taxa de Poupança & Meta 20% -->
+        <div class="col-md-6 col-xl-3">
+            <div class="cf-kpi-card">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="cf-kpi-label">Taxa de Poupança vs. Meta 20%</div>
+                        <div class="cf-kpi-value cf-num mt-1 @(ef.TaxaPoupancaPercentual >= 20m ? "text-success" : (ef.TaxaPoupancaPercentual >= 0 ? "text-primary" : "text-danger"))">
+                            @ef.TaxaPoupancaPercentual.ToString("N1")%
+                        </div>
+                    </div>
+                    <div class="cf-kpi-icon cf-badge-blue">
+                        <i class="bi bi-piggy-bank-fill"></i>
+                    </div>
+                </div>
+                <div class="cf-progress-track mb-2">
+                    <div class="cf-progress-fill @(ef.TaxaPoupancaPercentual >= 20m ? "bg-success" : "bg-primary")"
+                         style="width: @pesoMetaWidth.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)%;"></div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-1 small" style="font-size: 0.75rem;">
+                    <span class="text-muted">Aportes Invest.: <strong class="cf-num text-dark">@ef.AportesInvestimentoBrutoMes.ToString("C")</strong></span>
+                    <span class="cf-num fw-semibold @(ef.DiferencaParaMeta >= 0 ? "text-success" : "text-warning")">
+                        @(ef.DiferencaParaMeta >= 0 ? $"+{ef.DiferencaParaMeta:C}" : $"{ef.DiferencaParaMeta:C}")
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI 3: Autonomia Financeira (Runway & Burn Rate) -->
+        <div class="col-md-6 col-xl-3">
+            <div class="cf-kpi-card">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="cf-kpi-label">Autonomia (Runway)</div>
+                        <div class="cf-kpi-value cf-num mt-1">
+                            @ef.RunwayMeses.ToString("N1") <span class="fs-6 fw-semibold text-muted">meses</span>
+                        </div>
+                    </div>
+                    <div class="cf-kpi-icon cf-badge-purple">
+                        <i class="bi bi-hourglass-split"></i>
+                    </div>
+                </div>
+                <div class="small text-muted mb-2 cf-num" style="font-size: 0.78rem;">
+                    Burn Rate Médio (6M): <strong class="text-dark">@ef.BurnRateMedio6Meses.ToString("C")/mês</strong>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top small" style="font-size: 0.75rem;">
+                    <span class="text-muted">Classificação</span>
+                    <span class="cf-pill @(ef.RunwayMeses >= 6m ? "cf-badge-emerald" : (ef.RunwayMeses >= 3m ? "cf-badge-amber" : "cf-badge-red"))">
+                        @ef.ClassificacaoRunway
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI 4: Risco, Concentração (HHI) & Volatilidade -->
+        <div class="col-md-6 col-xl-3">
+            <div class="cf-kpi-card">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="cf-kpi-label">Risco &amp; Concentração (HHI)</div>
+                        <div class="cf-kpi-value cf-num mt-1">
+                            @risco.HhiDespesas.ToString("N0") <span class="fs-6 fw-semibold text-muted">pts</span>
+                        </div>
+                    </div>
+                    <div class="cf-kpi-icon @(risco.AnomaliasDetectadasCount > 0 ? "cf-badge-amber" : "cf-badge-slate")">
+                        <i class="bi bi-activity"></i>
+                    </div>
+                </div>
+                <div class="small text-muted mb-2 cf-num" style="font-size: 0.78rem;">
+                    Volatilidade (CV 6M): Saídas <strong class="text-dark">@risco.CvDespesas6MPercentual.ToString("N1")%</strong> | Entradas <strong class="text-dark">@risco.CvReceitas6MPercentual.ToString("N1")%</strong>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top small" style="font-size: 0.75rem;">
+                    <span class="text-muted">@risco.NivelConcentracaoDespesas</span>
+                    <span class="cf-pill @(risco.AnomaliasDetectadasCount > 0 ? "cf-badge-red" : "cf-badge-emerald") cf-num">
+                        @risco.AnomaliasDetectadasCount anomalia(s) Z-Score
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Faixa 3: Tendência 12M (Fluxo + Patrimônio) & Regra 50/30/20 + Alocação -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-8">
+            <div class="cf-panel h-100">
+                <div class="cf-panel-header">
+                    <div>
+                        <h2 class="cf-panel-title">Dinâmica de Caixa &amp; Trajetória Patrimonial (12 Meses)</h2>
+                        <p class="cf-panel-subtitle">Comparativo mensal entre Entradas, Saídas Operacionais e evolução do Patrimônio Líquido</p>
+                    </div>
+                    <span class="cf-pill cf-badge-slate cf-num">
+                        Receita Média 6M: @ef.ReceitaMedia6Meses.ToString("C")
+                    </span>
+                </div>
+                <div class="cf-panel-body">
+                    <div style="height: 310px;">
+                        <canvas id="chartHistorico12M"></canvas>
                     </div>
                 </div>
             </div>
-            <div class="col-md-4">
-                <div class="card shadow-sm border-primary h-100">
-                    <div class="card-body">
-                        <h6 class="text-muted text-uppercase mb-2">Balanço Mensal</h6>
-                        <div class="d-flex align-items-center">
-                            <div class="display-6 fw-bold @(Model.ResumoMensal.SaldoMensal >= 0 ? "text-primary" : "text-danger") me-3">
-                                <i class="bi bi-wallet2"></i>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="cf-panel h-100 d-flex flex-column justify-content-between">
+                <div class="cf-panel-header">
+                    <div>
+                        <h2 class="cf-panel-title">Arquitetura Orçamentária (50 / 30 / 20)</h2>
+                        <p class="cf-panel-subtitle">Grau de rigidez e absorção da renda</p>
+                    </div>
+                    <span class="cf-pill @(orc.GrauRigidezOrcamentariaPercentual <= 65m ? "cf-badge-blue" : "cf-badge-amber") cf-num">
+                        Rigidez: @orc.GrauRigidezOrcamentariaPercentual.ToString("N0")%
+                    </span>
+                </div>
+                <div class="cf-panel-body">
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="fw-semibold">Essenciais &amp; Estruturais <span class="text-muted">(meta &le; 50%)</span></span>
+                            <span class="cf-num fw-bold">@orc.PesoEssenciaisSobreRendaPercentual.ToString("N1")% (@orc.DespesasEssenciais.ToString("C"))</span>
+                        </div>
+                        <div class="cf-progress-track">
+                            <div class="cf-progress-fill @(orc.PesoEssenciaisSobreRendaPercentual <= 55m ? "bg-primary" : "bg-warning")"
+                                 style="width: @Math.Clamp(orc.PesoEssenciaisSobreRendaPercentual, 0m, 100m).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)%;"></div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="fw-semibold">Flexíveis &amp; Estilo de Vida <span class="text-muted">(meta &le; 30%)</span></span>
+                            <span class="cf-num fw-bold">@orc.PesoFlexiveisSobreRendaPercentual.ToString("N1")% (@orc.DespesasFlexiveis.ToString("C"))</span>
+                        </div>
+                        <div class="cf-progress-track">
+                            <div class="cf-progress-fill @(orc.PesoFlexiveisSobreRendaPercentual <= 30m ? "bg-info" : "bg-danger")"
+                                 style="width: @Math.Clamp(orc.PesoFlexiveisSobreRendaPercentual, 0m, 100m).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)%;"></div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="fw-semibold">Acumulação / Poupança <span class="text-muted">(meta &ge; 20%)</span></span>
+                            <span class="cf-num fw-bold">@ef.TaxaPoupancaPercentual.ToString("N1")% (@ef.FluxoCaixaLivre.ToString("C"))</span>
+                        </div>
+                        <div class="cf-progress-track">
+                            <div class="cf-progress-fill @(ef.TaxaPoupancaPercentual >= 20m ? "bg-success" : "bg-secondary")"
+                                 style="width: @Math.Clamp(ef.TaxaPoupancaPercentual, 0m, 100m).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)%;"></div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 border-top">
+                        <div class="small fw-bold text-muted text-uppercase mb-2" style="font-size: 0.7rem;">Alocação por Classe de Ativo</div>
+                        @if (Model.ChartsPayload.AlocacaoValores.Any())
+                        {
+                            <div style="height: 135px;">
+                                <canvas id="chartAlocacaoAtivos"></canvas>
                             </div>
-                            <div>
-                                <h3 class="fw-bold mb-0 @(Model.ResumoMensal.SaldoMensal >= 0 ? "text-primary" : "text-danger")">
-                                    @Model.ResumoMensal.SaldoMensal.ToString("C")
-                                </h3>
-                                <small class="text-muted">Resultado do período</small>
+                        }
+                        else
+                        {
+                            <div class="text-muted small py-3 text-center">Sem ativos positivos registrados neste período.</div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Faixa 4: Governança PJ / MEI & Prefeituras + Insights Estratégicos -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-6">
+            <div class="cf-panel h-100">
+                <div class="cf-panel-header">
+                    <div>
+                        <h2 class="cf-panel-title">Governança Corporativa PJ / MEI &amp; Recebíveis</h2>
+                        <p class="cf-panel-subtitle">Teto anual de faturamento (@Model.AnoSelecionado) e capital de giro em prefeituras</p>
+                    </div>
+                    <div class="d-flex gap-1">
+                        <a asp-controller="Prefeituras" asp-action="Index" class="btn btn-sm cf-btn-ghost py-1 px-2 small">Prefeituras</a>
+                        <a asp-controller="Mei" asp-action="Index" class="btn btn-sm cf-btn-ghost py-1 px-2 small">MEI</a>
+                    </div>
+                </div>
+                <div class="cf-panel-body">
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-baseline mb-1">
+                            <span class="small fw-semibold">Faturamento Acumulado vs. Limite (@pj.LimiteAnualMei.ToString("C"))</span>
+                            <span class="cf-num fw-bold @(pj.PercentualTetoMei >= 85m ? "text-danger" : "text-primary")">
+                                @pj.FaturamentoAcumuladoAno.ToString("C") (@pj.PercentualTetoMei.ToString("N1")%)
+                            </span>
+                        </div>
+                        <div class="cf-progress-track mb-1">
+                            <div class="cf-progress-fill @(pj.PercentualTetoMei >= 85m ? "bg-danger" : (pj.PercentualTetoMei >= 65m ? "bg-warning" : "bg-success"))"
+                                 style="width: @pesoMeiWidth.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)%;"></div>
+                        </div>
+                        <div class="d-flex justify-content-between small text-muted cf-num" style="font-size: 0.74rem;">
+                            <span>Margem livre: <strong>@pj.MargemDisponivelTeto.ToString("C")</strong></span>
+                            <span>Projeção Run-Rate anual: <strong>@pj.ProjecaoAnualRunRate.ToString("C")</strong></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-2">
+                        <div class="col-6 col-sm-4">
+                            <div class="cf-mini-stat">
+                                <div class="small text-muted" style="font-size: 0.72rem;">A Receber (Aberto)</div>
+                                <div class="fw-bold cf-num text-dark">@pj.RecebiveisAbertosTotal.ToString("C")</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-4">
+                            <div class="cf-mini-stat">
+                                <div class="small text-muted" style="font-size: 0.72rem;">Em Atraso</div>
+                                <div class="fw-bold cf-num @(pj.RecebiveisVencidosCount > 0 ? "text-danger" : "text-success")">
+                                    @pj.RecebiveisVencidosTotal.ToString("C")
+                                    <span class="small fw-normal">(@pj.RecebiveisVencidosCount)</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-4">
+                            <div class="cf-mini-stat">
+                                <div class="small text-muted" style="font-size: 0.72rem;">Próx. 30 Dias</div>
+                                <div class="fw-bold cf-num text-primary">@pj.RecebiveisProximos30DiasTotal.ToString("C")</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="cf-mini-stat">
+                                <div class="small text-muted" style="font-size: 0.72rem;">NFS-e Pendentes</div>
+                                <div class="fw-bold cf-num @(pj.NotasFiscaisPendentesCount > 0 ? "text-warning" : "text-success")">@pj.NotasFiscaisPendentesCount</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="cf-mini-stat">
+                                <div class="small text-muted" style="font-size: 0.72rem;">DAS do Mês</div>
+                                <div class="fw-bold @(pj.DasCompetenciaPago ? "text-success" : "text-warning")">
+                                    @(pj.DasCompetenciaPago ? "Pago" : "Pendente")
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="cf-mini-stat">
+                                <div class="small text-muted" style="font-size: 0.72rem;">Certidões Alerta</div>
+                                <div class="fw-bold cf-num @(pj.CertidoesAlertaCount > 0 ? "text-danger" : "text-success")">@pj.CertidoesAlertaCount</div>
                             </div>
                         </div>
                     </div>
@@ -110,451 +460,559 @@
             </div>
         </div>
 
-        <div class="row mb-4">
-            <!-- Minhas Contas -->
-            <div class="col-lg-4 mb-4 mb-lg-0">
-                <div class="card shadow-sm h-100">
-                    <div class="card-header bg-white border-bottom-0 pt-3">
-                        <h5 class="card-title fw-bold text-dark mb-0">
-                            <i class="bi bi-bank"></i> Minhas Contas
-                        </h5>
+        <div class="col-xl-6">
+            <div class="cf-panel h-100">
+                <div class="cf-panel-header">
+                    <div>
+                        <h2 class="cf-panel-title">Recomendações Estratégicas &amp; Alertas</h2>
+                        <p class="cf-panel-subtitle">Diagnóstico automático baseado em desvios estatísticos, metas e conformidade</p>
                     </div>
-                    <div class="card-body p-0">
-                        <div class="list-group list-group-flush">
+                    <a asp-controller="Home" asp-action="Diagnostico" class="btn btn-sm cf-btn-ghost py-1 px-2 small">
+                        <i class="bi bi-shield-check me-1"></i>Auditoria Completa
+                    </a>
+                </div>
+                <div class="cf-panel-body d-flex flex-column gap-2">
+                    @foreach (var ins in sc.Insights)
+                    {
+                        <div class="cf-insight-item cf-insight-sev-@ins.Severidade">
+                            <div class="mt-1">
+                                <i class="bi @ins.Icone fs-5 text-@ins.Severidade"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="fw-bold text-dark small">@ins.Titulo</div>
+                                <div class="text-muted" style="font-size: 0.78rem;">@ins.Descricao</div>
+                            </div>
+                            @if (!string.IsNullOrEmpty(ins.AcaoUrl))
+                            {
+                                <a href="@ins.AcaoUrl" class="btn btn-sm cf-btn-ghost py-1 px-2 text-nowrap" style="font-size: 0.74rem;">
+                                    @ins.AcaoTexto
+                                </a>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Faixa 5: Curva ABC de Pareto (80/20) + Carteira de Contas & Evolução -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-7">
+            <div class="cf-panel h-100">
+                <div class="cf-panel-header">
+                    <div>
+                        <h2 class="cf-panel-title">Curva ABC de Pareto (80/20) — Despesas do Mês</h2>
+                        <p class="cf-panel-subtitle">
+                            <strong class="cf-num">@risco.CategoriasPareto80Count</strong> de <strong class="cf-num">@risco.TotalCategoriasComGasto</strong> categorias concentram até 80% das saídas (vermelho = anomalia estatística Z-Score)
+                        </p>
+                    </div>
+                </div>
+                <div class="cf-panel-body">
+                    @if (Model.ChartsPayload.ParetoValores.Any())
+                    {
+                        <div style="height: 310px;">
+                            <canvas id="chartPareto"></canvas>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center py-5 text-muted">
+                            <i class="bi bi-bar-chart display-5"></i>
+                            <p class="mt-2 mb-0">Sem despesas operacionais registradas nesta competência.</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-5">
+            <div class="cf-panel h-100">
+                <div class="cf-panel-header">
+                    <div>
+                        <h2 class="cf-panel-title">Carteiras &amp; Contas</h2>
+                        <p class="cf-panel-subtitle">Saldos na data de corte do período</p>
+                    </div>
+                    <ul class="nav nav-pills nav-sm" id="tabsCarteiras" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active py-1 px-2 small" id="tab-saldos-btn" data-bs-toggle="tab" data-bs-target="#tabSaldos" type="button" role="tab">Posição</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link py-1 px-2 small" id="tab-curva-btn" data-bs-toggle="tab" data-bs-target="#tabCurva" type="button" role="tab">Curva 6M</button>
+                        </li>
+                    </ul>
+                </div>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="tabSaldos" role="tabpanel">
+                        <div style="max-height: 310px; overflow-y: auto;">
                             @foreach (var conta in Model.Contas)
                             {
-                                <div class="list-group-item d-flex justify-content-between align-items-center py-3">
-                                    <div>
-                                        <h6 class="mb-0 fw-semibold">@conta.Nome</h6>
-                                        @if (!string.IsNullOrEmpty(conta.Descricao))
-                                        {
-                                            <small class="text-muted">@conta.Descricao</small>
-                                        }
-                                    </div>
-                                    <div class="text-end">
-                                        <span class="fs-5 fw-bold @(conta.Saldo >= 0 ? "text-dark" : "text-danger")">
-                                            @conta.Saldo.ToString("C")
+                                <div class="cf-account-row">
+                                    <div class="d-flex align-items-center gap-2 min-w-0">
+                                        <span class="cf-pill @conta.BadgeCss">
+                                            <i class="bi @conta.IconeCss"></i>
                                         </span>
+                                        <div class="text-truncate">
+                                            <div class="fw-semibold text-dark small text-truncate">@conta.Nome</div>
+                                            <div class="text-muted" style="font-size: 0.71rem;">
+                                                @conta.ClassePatrimonial
+                                                @if (conta.ParticipacaoPercentual > 0)
+                                                {
+                                                    <span class="cf-num"> • @conta.ParticipacaoPercentual.ToString("N1")%</span>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="text-end ms-2">
+                                        <div class="fw-bold cf-num small @(conta.Saldo >= 0 ? "text-dark" : "text-danger")">
+                                            @conta.Saldo.ToString("C")
+                                        </div>
                                     </div>
                                 </div>
                             }
-                            <div class="list-group-item bg-light py-3">
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h6 class="mb-0 fw-bold text-uppercase text-muted" style="font-size: 0.8rem;">Saldo Total</h6>
-                                    <span class="fs-5 fw-bold @(Model.Contas.Sum(c => c.Saldo) >= 0 ? "text-success" : "text-danger")">
-                                        @Model.Contas.Sum(c => c.Saldo).ToString("C")
-                                    </span>
-                                </div>
-                                <div class="text-center">
-                                    <a asp-controller="Contas" asp-action="Index" class="btn btn-sm btn-outline-primary w-100">
-                                        Gerenciar Contas
-                                    </a>
-                                </div>
+                        </div>
+                        <div class="p-3 bg-light border-top d-flex justify-content-between align-items-center">
+                            <span class="small fw-bold text-muted text-uppercase">Patrimônio Líquido</span>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="fw-bold cf-num @(p.PatrimonioLiquido >= 0 ? "text-success" : "text-danger")">@p.PatrimonioLiquido.ToString("C")</span>
+                                <a asp-controller="Contas" asp-action="Index" class="btn btn-sm cf-btn-ghost py-0 px-2" style="font-size: 0.74rem;">Gerenciar</a>
                             </div>
                         </div>
                     </div>
-                </div>
-            </div>
-
-            <!-- Gráficos -->
-            <div class="col-lg-8">
-                <div class="row g-4">
-                    <div class="col-md-6">
-                        <div class="card shadow-sm h-100">
-                            <div class="card-header bg-white pt-3">
-                                <h5 class="card-title fw-bold mb-0">@Model.GraficoFluxoCaixa.Titulo</h5>
-                            </div>
-                            <div class="card-body">
-                                <canvas id="chartFluxoCaixa"></canvas>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="card shadow-sm h-100">
-                            <div class="card-header bg-white pt-3">
-                                <h5 class="card-title fw-bold mb-0">@Model.GraficoDespesas.Titulo</h5>
-                            </div>
-                            <div class="card-body">
-                                @if (Model.GraficoDespesas.Valores != null && Model.GraficoDespesas.Valores.Any())
-                                {
-                                    <canvas id="chartDespesas"></canvas>
-                                }
-                                else
-                                {
-                                    <div class="text-center py-5 text-muted">
-                                        <i class="bi bi-pie-chart display-4"></i>
-                                        <p class="mt-2">Sem dados de despesas neste mês</p>
-                                    </div>
-                                }
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Gráfico Evolução de Saldo -->
-        <div class="row mb-4">
-            <div class="col-12">
-                <div class="card shadow-sm h-100">
-                    <div class="card-header bg-white pt-3">
-                        <h5 class="card-title fw-bold mb-0">@Model.GraficoEvolucaoSaldo.Titulo</h5>
-                    </div>
-                    <div class="card-body">
-                        <div style="height: 400px;">
+                    <div class="tab-pane fade p-3" id="tabCurva" role="tabpanel">
+                        <div style="height: 295px;">
                             <canvas id="chartEvolucaoSaldo"></canvas>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-
-        <!-- Tabela de Despesas por Categoria -->
-        <div class="row">
-            <div class="col-12">
-                <div class="card shadow-sm">
-                    <div class="card-header bg-white pt-3">
-                        <h5 class="card-title fw-bold mb-0">
-                            <i class="bi bi-list-ul"></i> Detalhamento de Despesas por Categoria
-                        </h5>
-                    </div>
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th class="ps-4">Categoria</th>
-                                        <th class="text-end">Total Gasto</th>
-                                        <th class="text-center" style="width: 200px;">Ações</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var item in Model.DespesasPorCategoria)
-                                    {
-                                        <tr>
-                                            <td class="ps-4">
-                                                <span class="fw-semibold">@item.CategoriaNome</span>
-                                            </td>
-                                            <td class="text-end text-danger fw-bold">
-                                                @item.Total.ToString("C")
-                                            </td>
-                                            <td class="text-center">
-                                                <button type="button" 
-                                                        class="btn btn-sm btn-outline-primary"
-                                                        onclick="abrirDetalhes(@ViewBag.MesSelecionado, @ViewBag.AnoSelecionado, @item.CategoriaId)">
-                                                    <i class="bi bi-eye"></i> Ver Lançamentos
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    }
-                                    @if (!Model.DespesasPorCategoria.Any())
-                                    {
-                                        <tr>
-                                            <td colspan="3" class="text-center py-4 text-muted">
-                                                Nenhuma despesa registrada para este período.
-                                            </td>
-                                        </tr>
-                                    }
-                                </tbody>
-                                @if (Model.DespesasPorCategoria.Any())
-                                {
-                                    <tfoot class="table-light fw-bold">
-                                        <tr>
-                                            <td class="ps-4 text-uppercase small text-muted">Total de Despesas</td>
-                                            <td class="text-end text-danger">
-                                                @Model.DespesasPorCategoria.Sum(x => x.Total).ToString("C")
-                                            </td>
-                                            <td></td>
-                                        </tr>
-                                    </tfoot>
-                                }
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
     </div>
 
-    <!-- Modal para Detalhes de Lançamentos -->
-    <div class="modal fade" id="modalDetalhes" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content border-0 shadow" id="modalContent">
-                <div class="modal-body text-center py-5">
-                    <div class="spinner-border text-primary" role="status">
-                        <span class="visually-hidden">Carregando...</span>
-                    </div>
-                    <p class="mt-2 text-muted">Carregando detalhes...</p>
+    <!-- Faixa 6: Matriz Analítica de Despesas por Categoria -->
+    <div class="cf-panel">
+        <div class="cf-panel-header">
+            <div>
+                <h2 class="cf-panel-title">Matriz Analítica de Despesas por Categoria</h2>
+                <p class="cf-panel-subtitle">Classificação orçamentária, curva ABC, média móvel 6M e detecção de anomalias (Z-Score)</p>
+            </div>
+            <span class="cf-pill cf-badge-slate cf-num">
+                Total: @Model.DespesasPorCategoria.Sum(x => x.Total).ToString("C")
+            </span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr class="small text-uppercase text-muted" style="font-size: 0.72rem;">
+                        <th class="ps-4">Categoria &amp; Classificação</th>
+                        <th class="text-center">Qtd.</th>
+                        <th class="text-end">Total no Mês</th>
+                        <th class="text-end">% Mês / Pareto</th>
+                        <th class="text-end">Média 6M</th>
+                        <th class="text-end">Desvio vs. 6M</th>
+                        <th class="text-center pe-4">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.DespesasPorCategoria)
+                    {
+                        <tr>
+                            <td class="ps-4">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="fw-semibold text-dark">@item.CategoriaNome</span>
+                                    <span class="cf-pill @(item.NaturezaOrcamentaria == "Essencial" ? "cf-badge-blue" : "cf-badge-slate")" style="font-size: 0.67rem;">
+                                        @item.NaturezaOrcamentaria
+                                    </span>
+                                    @if (item.IsNucleoPareto80)
+                                    {
+                                        <span class="cf-pill cf-badge-purple" style="font-size: 0.67rem;" title="Compõe os 80% principais gastos do mês">
+                                            Pareto 80%
+                                        </span>
+                                    }
+                                    @if (item.IsAnomaliaEstatistica)
+                                    {
+                                        <span class="cf-pill cf-badge-red" style="font-size: 0.67rem;" title="Gasto estatisticamente atípico (Z-Score @item.ZScore.ToString("N2"))">
+                                            <i class="bi bi-exclamation-triangle-fill"></i> Anomalia
+                                        </span>
+                                    }
+                                </div>
+                            </td>
+                            <td class="text-center cf-num text-muted small">@item.QuantidadeLancamentos</td>
+                            <td class="text-end fw-bold cf-num text-danger">@item.Total.ToString("C")</td>
+                            <td class="text-end cf-num small">
+                                <span class="fw-semibold text-dark">@item.PercentualDoTotal.ToString("N1")%</span>
+                                <span class="text-muted">(@item.PercentualAcumuladoPareto.ToString("N0")%)</span>
+                            </td>
+                            <td class="text-end cf-num small text-muted">@item.Media6Meses.ToString("C")</td>
+                            <td class="text-end cf-num small">
+                                @if (item.Media6Meses > 0)
+                                {
+                                    <span class="fw-semibold @(item.VariacaoVsMediaPercentual > 15m ? "text-danger" : (item.VariacaoVsMediaPercentual < -10m ? "text-success" : "text-muted"))">
+                                        @item.VariacaoVsMediaPercentual.ToString("+0.0;-0.0;0.0")%
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td class="text-center pe-4">
+                                <button type="button"
+                                        class="btn btn-sm cf-btn-ghost py-1 px-2"
+                                        onclick="abrirDetalhes(@Model.MesSelecionado, @Model.AnoSelecionado, @item.CategoriaId)">
+                                    <i class="bi bi-eye me-1"></i>Detalhar
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.DespesasPorCategoria.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-muted">
+                                Nenhuma despesa operacional registrada para este período.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Detalhes de Lançamentos -->
+<div class="modal fade" id="modalDetalhes" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow" id="modalContent">
+            <div class="modal-body text-center py-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Carregando...</span>
                 </div>
+                <p class="mt-2 text-muted">Carregando detalhes...</p>
             </div>
         </div>
     </div>
 </div>
 
 @section Scripts {
-    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
 
     <script>
-        // Configuração comum
-        Chart.defaults.font.family = "'Segoe UI', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif";
+        Chart.defaults.font.family = "'Inter', 'Segoe UI', sans-serif";
+        Chart.defaults.color = '#64748B';
 
-        const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+        window.cfCharts = window.cfCharts || {};
 
-        // Plugin para escrever valores em cima das barras
-        const valueLabelPlugin = {
-            id: 'valueLabelPlugin',
-            afterDatasetsDraw(chart, args, pluginOptions) {
-                const { ctx } = chart;
-                ctx.save();
+        function destroyCfChart(key) {
+            if (window.cfCharts[key]) {
+                window.cfCharts[key].destroy();
+                window.cfCharts[key] = null;
+            }
+        }
 
-                const color = pluginOptions?.color ?? '#212529';
-                const formatter = pluginOptions?.formatter ?? ((v) => String(v));
+        window.renderDashboardCharts = function () {
+            const payloadEl = document.getElementById('dashboardPayloadJson');
+            if (!payloadEl) return;
 
-                chart.data.datasets.forEach((dataset, datasetIndex) => {
-                    const meta = chart.getDatasetMeta(datasetIndex);
-                    if (meta.hidden) return;
+            const data = JSON.parse(payloadEl.textContent || '{}');
+            const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
-                    meta.data.forEach((element, index) => {
-                        const value = dataset.data[index];
-                        if (value === null || value === undefined) return;
-
-                        const pos = element.tooltipPosition();
-                        const text = formatter(value);
-
-                        ctx.fillStyle = color;
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'bottom';
-                        ctx.font = `12px ${Chart.defaults.font.family}`;
-                        ctx.fillText(text, pos.x, pos.y - 6);
-                    });
+            // 1. Radar Score (5 pilares)
+            destroyCfChart('radar');
+            const ctxRadar = document.getElementById('chartRadarScore');
+            if (ctxRadar && data.radarLabels) {
+                window.cfCharts.radar = new Chart(ctxRadar, {
+                    type: 'radar',
+                    data: {
+                        labels: data.radarLabels,
+                        datasets: [{
+                            label: 'Pontuação',
+                            data: data.radarValores,
+                            backgroundColor: 'rgba(37, 99, 235, 0.16)',
+                            borderColor: '#2563EB',
+                            borderWidth: 2,
+                            pointBackgroundColor: '#2563EB',
+                            pointRadius: 3
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            r: {
+                                min: 0,
+                                max: 100,
+                                ticks: { display: false, stepSize: 25 },
+                                pointLabels: { font: { size: 10, weight: '600' }, color: '#334155' },
+                                grid: { color: '#E2E8F0' }
+                            }
+                        }
+                    }
                 });
+            }
 
-                ctx.restore();
+            // 2. Histórico 12 Meses (Barras Entradas/Saídas + Linha Patrimônio Líquido)
+            destroyCfChart('historico12m');
+            const ctxHist = document.getElementById('chartHistorico12M');
+            if (ctxHist && data.historicoLabels) {
+                window.cfCharts.historico12m = new Chart(ctxHist, {
+                    data: {
+                        labels: data.historicoLabels,
+                        datasets: [
+                            {
+                                type: 'line',
+                                label: 'Patrimônio Líquido',
+                                data: data.historicoPatrimonioLiquido,
+                                borderColor: '#0F172A',
+                                backgroundColor: '#0F172A',
+                                borderWidth: 2.5,
+                                tension: 0.35,
+                                pointRadius: 3,
+                                yAxisID: 'yPatrimonio'
+                            },
+                            {
+                                type: 'bar',
+                                label: 'Entradas',
+                                data: data.historicoEntradas,
+                                backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                                borderRadius: 4,
+                                yAxisID: 'yFluxo'
+                            },
+                            {
+                                type: 'bar',
+                                label: 'Saídas',
+                                data: data.historicoSaidas,
+                                backgroundColor: 'rgba(239, 68, 68, 0.82)',
+                                borderRadius: 4,
+                                yAxisID: 'yFluxo'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => `${ctx.dataset.label}: ${brl.format(ctx.parsed.y)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            yFluxo: {
+                                type: 'linear',
+                                position: 'left',
+                                beginAtZero: true,
+                                grid: { color: '#F1F5F9' },
+                                ticks: { callback: (v) => brl.format(v) }
+                            },
+                            yPatrimonio: {
+                                type: 'linear',
+                                position: 'right',
+                                grid: { drawOnChartArea: false },
+                                ticks: { callback: (v) => brl.format(v) }
+                            },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            }
+
+            // 3. Alocação por Classe de Ativo (Donut)
+            destroyCfChart('alocacao');
+            const ctxAloc = document.getElementById('chartAlocacaoAtivos');
+            if (ctxAloc && data.alocacaoValores && data.alocacaoValores.length > 0) {
+                window.cfCharts.alocacao = new Chart(ctxAloc, {
+                    type: 'doughnut',
+                    data: {
+                        labels: data.alocacaoLabels,
+                        datasets: [{
+                            data: data.alocacaoValores,
+                            backgroundColor: data.alocacaoCores,
+                            borderWidth: 2,
+                            borderColor: '#FFFFFF'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '66%',
+                        plugins: {
+                            legend: { position: 'right', labels: { boxWidth: 10, font: { size: 11 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => `${ctx.label}: ${brl.format(ctx.parsed)}`
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // 4. Curva ABC de Pareto (80/20)
+            destroyCfChart('pareto');
+            const ctxPareto = document.getElementById('chartPareto');
+            if (ctxPareto && data.paretoValores && data.paretoValores.length > 0) {
+                window.cfCharts.pareto = new Chart(ctxPareto, {
+                    data: {
+                        labels: data.paretoLabels,
+                        datasets: [
+                            {
+                                type: 'line',
+                                label: '% Acumulado',
+                                data: data.paretoAcumuladoPercentual,
+                                borderColor: '#7C3AED',
+                                backgroundColor: '#7C3AED',
+                                borderWidth: 2.5,
+                                tension: 0.25,
+                                pointRadius: 4,
+                                yAxisID: 'yPct'
+                            },
+                            {
+                                type: 'bar',
+                                label: 'Total Gasto',
+                                data: data.paretoValores,
+                                backgroundColor: data.paretoCores,
+                                borderRadius: 6,
+                                yAxisID: 'yVal'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 12 } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => ctx.dataset.yAxisID === 'yPct'
+                                        ? `% Acumulado: ${ctx.parsed.y.toFixed(1)}%`
+                                        : `Gasto: ${brl.format(ctx.parsed.y)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            yVal: {
+                                type: 'linear',
+                                position: 'left',
+                                beginAtZero: true,
+                                grid: { color: '#F1F5F9' },
+                                ticks: { callback: (v) => brl.format(v) }
+                            },
+                            yPct: {
+                                type: 'linear',
+                                position: 'right',
+                                min: 0,
+                                max: 100,
+                                grid: { drawOnChartArea: false },
+                                ticks: { callback: (v) => `${v}%` }
+                            },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            }
+
+            // 5. Evolução de Saldo por Conta (6M)
+            destroyCfChart('evolucaoContas');
+            const ctxEvo = document.getElementById('chartEvolucaoSaldo');
+            if (ctxEvo && data.evolucaoContasDatasets) {
+                window.cfCharts.evolucaoContas = new Chart(ctxEvo, {
+                    type: 'line',
+                    data: {
+                        labels: data.evolucaoContasLabels,
+                        datasets: data.evolucaoContasDatasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => `${ctx.dataset.label}: ${brl.format(ctx.parsed.y)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                grid: { color: '#F1F5F9' },
+                                ticks: { callback: (v) => brl.format(v) }
+                            },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
             }
         };
-
-        Chart.register(valueLabelPlugin);
-
-        // Gráfico Fluxo de Caixa
-        const ctxFluxo = document.getElementById('chartFluxoCaixa');
-        if (ctxFluxo) {
-            window.chartFluxoCaixaInst = new Chart(ctxFluxo, {
-                type: 'bar',
-                data: {
-                    labels: @Json.Serialize(Model.GraficoFluxoCaixa.Labels),
-                    datasets: [{
-                        label: 'Valor (R$)',
-                        data: @Json.Serialize(Model.GraficoFluxoCaixa.Valores),
-                        backgroundColor: @Json.Serialize(Model.GraficoFluxoCaixa.Cores),
-                        borderRadius: 5,
-                        barThickness: 50
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    plugins: {
-                        legend: { display: false },
-                        valueLabelPlugin: { formatter: (v) => brl.format(v) }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            grid: { color: '#f0f0f0' }
-                        },
-                        x: {
-                            grid: { display: false }
-                        }
-                    }
-                }
-            });
-        }
-
-        // Gráfico Despesas por Categoria
-        const ctxDespesas = document.getElementById('chartDespesas');
-        if (ctxDespesas) {
-            const despesasLabels = @Json.Serialize(Model.GraficoDespesas.Labels);
-            const despesasValores = @Json.Serialize(Model.GraficoDespesas.Valores);
-            const despesasCores = @Json.Serialize(Model.GraficoDespesas.Cores);
-
-            // Ajusta altura para não "encostar" barras (1 barra por linha)
-            const minHeight = 260;
-            const rowHeight = 44; // altura por categoria (inclui espaçamento)
-            const desiredHeight = Math.max(minHeight, (despesasLabels?.length ?? 0) * rowHeight);
-            if (ctxDespesas.parentElement) {
-                ctxDespesas.parentElement.style.height = `${desiredHeight}px`;
-            }
-
-            window.chartDespesasInst = new Chart(ctxDespesas, {
-                type: 'bar',
-                data: {
-                    labels: despesasLabels,
-                    datasets: [{
-                        label: 'Total (R$)',
-                        data: despesasValores,
-                        backgroundColor: despesasCores,
-                        borderRadius: 8,
-                        // garante espaço entre barras (sem contato/sem sobreposição)
-                        categoryPercentage: 0.72,
-                        barPercentage: 0.78
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    indexAxis: 'y',
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            callbacks: {
-                                label: (context) => brl.format(context.parsed.x)
-                            }
-                        },
-                        valueLabelPlugin: { formatter: (v) => brl.format(v) }
-                    },
-                    scales: {
-                        x: {
-                            beginAtZero: true,
-                            grid: { color: '#f0f0f0' },
-                            ticks: {
-                                callback: (value) => brl.format(value)
-                            }
-                        },
-                        y: {
-                            grid: { display: false },
-                            ticks: {
-                                autoSkip: false
-                            }
-                        }
-                    }
-                }
-            });
-        }
-
-        // Gráfico Evolução de Saldo
-        const ctxEvolucao = document.getElementById('chartEvolucaoSaldo');
-        if (ctxEvolucao) {
-            window.chartEvolucaoSaldoInst = new Chart(ctxEvolucao, {
-                type: 'line',
-                data: {
-                    labels: @Json.Serialize(Model.GraficoEvolucaoSaldo.Labels),
-                    datasets: @Json.Serialize(Model.GraficoEvolucaoSaldo.Datasets)
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { position: 'bottom' },
-                        tooltip: {
-                            mode: 'index',
-                            intersect: false,
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: false,
-                            grid: { color: '#f0f0f0' }
-                        },
-                        x: {
-                            grid: { display: false }
-                        }
-                    }
-                }
-            });
-        }
 
         function abrirDetalhes(mes, ano, categoriaId) {
             const modalElement = document.getElementById('modalDetalhes');
             const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
             const content = document.getElementById('modalContent');
-            
-            // Re-set initial state
+
             content.innerHTML = `
                 <div class="modal-body text-center py-5">
                     <div class="spinner-border text-primary" role="status">
                         <span class="visually-hidden">Carregando...</span>
                     </div>
-                    <p class="mt-2 text-muted">Carregando detalhes...</p>
+                    <p class="mt-2 text-muted">Carregando lançamentos...</p>
                 </div>`;
-            
+
             modal.show();
-            
+
             fetch(`/Lancamentos/GetLancamentosPorCategoria?mes=${mes}&ano=${ano}&categoriaId=${categoriaId}`)
                 .then(response => response.text())
-                .then(html => {
-                    content.innerHTML = html;
-                })
-                .catch(error => {
+                .then(html => { content.innerHTML = html; })
+                .catch(() => {
                     content.innerHTML = `
                         <div class="modal-body text-center py-5 text-danger">
                             <i class="bi bi-exclamation-triangle display-4"></i>
-                            <p class="mt-2">Erro ao carregar detalhes. Tente novamente.</p>
+                            <p class="mt-2">Não foi possível carregar os detalhes. Tente novamente.</p>
                             <button type="button" class="btn btn-secondary mt-3" data-bs-dismiss="modal">Fechar</button>
                         </div>`;
                 });
         }
 
-        // Auto-filtrar ao alterar mes (botoes) ou ano (select) no dashboard usando AJAX
-        $(function() {
-            let requisicaoEmAndamento = false;
+        $(function () {
+            window.renderDashboardCharts();
 
-            function carregarDashboard(formData) {
+            let requisicaoEmAndamento = false;
+            function carregarDashboard(query) {
                 if (requisicaoEmAndamento) return;
                 requisicaoEmAndamento = true;
 
                 const url = $('#formFiltroDashboard').attr('action') || window.location.pathname;
+                $('#dashboardContainer').css('opacity', '0.65');
 
-                $.get(url + '?' + formData, function (data) {
-                    const responseDoc = document.createElement('html');
-                    responseDoc.innerHTML = data;
-
-                    const $newContainer = $(responseDoc).find('#dashboardContainer');
-                    if ($newContainer.length > 0) {
-                        // Destruir instâncias ativas do Chart.js
-                        if (window.chartFluxoCaixaInst) { window.chartFluxoCaixaInst.destroy(); window.chartFluxoCaixaInst = null; }
-                        if (window.chartDespesasInst) { window.chartDespesasInst.destroy(); window.chartDespesasInst = null; }
-                        if (window.chartEvolucaoSaldoInst) { window.chartEvolucaoSaldoInst.destroy(); window.chartEvolucaoSaldoInst = null; }
-
-                        $('#dashboardContainer').replaceWith($newContainer);
-
-                        // Reexecutar os scripts inline que contêm os novos dados serializados dos gráficos
-                        const scripts = responseDoc.querySelectorAll('script');
-                        scripts.forEach(s => {
-                            if (s.text && s.text.includes('chartFluxoCaixa')) {
-                                try {
-                                    // Isolamos a execução dos scripts de inicialização de gráfico
-                                    const cleanScript = s.text
-                                        .replace(/const ctxFluxo/g, 'var ctxFluxo')
-                                        .replace(/const ctxDespesas/g, 'var ctxDespesas')
-                                        .replace(/const ctxEvolucao/g, 'var ctxEvolucao')
-                                        .replace(/const despesasLabels/g, 'var despesasLabels')
-                                        .replace(/const despesasValores/g, 'var despesasValores')
-                                        .replace(/const despesasCores/g, 'var despesasCores')
-                                        .replace(/const brl/g, 'var brl')
-                                        .replace(/const valueLabelPlugin/g, 'var valueLabelPlugin');
-                                    eval(cleanScript);
-                                } catch (e) {
-                                    console.error('Erro ao recriar gráficos via AJAX:', e);
-                                }
-                            }
-                        });
-                    }
-                }).fail(function () {
-                    console.error('Erro ao filtrar dashboard via AJAX');
-                }).always(function() {
-                    requisicaoEmAndamento = false;
-                });
+                fetch(`${url}?${query}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                    .then(r => r.text())
+                    .then(html => {
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        const novoContainer = doc.getElementById('dashboardContainer');
+                        if (novoContainer) {
+                            document.getElementById('dashboardContainer').replaceWith(novoContainer);
+                            window.history.replaceState({}, '', `${url}?${query}`);
+                            window.renderDashboardCharts();
+                        }
+                    })
+                    .catch(err => console.error('Erro ao atualizar painel:', err))
+                    .finally(() => {
+                        $('#dashboardContainer').css('opacity', '1');
+                        requisicaoEmAndamento = false;
+                    });
             }
 
-            $(document).off('click', '.btn-mes-filtro').on('click', '.btn-mes-filtro', function(e) {
+            $(document).off('click', '.btn-mes-filtro').on('click', '.btn-mes-filtro', function (e) {
                 e.preventDefault();
-                const mes = $(this).data('mes');
-                $('#filtroMesDashboard').val(mes);
+                $('#filtroMesDashboard').val($(this).data('mes'));
                 carregarDashboard($('#formFiltroDashboard').serialize());
             });
 
-            $(document).off('change', '#filtroAnoDashboard').on('change', '#filtroAnoDashboard', function(e) {
+            $(document).off('change', '#filtroAnoDashboard').on('change', '#filtroAnoDashboard', function (e) {
                 e.preventDefault();
                 carregarDashboard($('#formFiltroDashboard').serialize());
             });
