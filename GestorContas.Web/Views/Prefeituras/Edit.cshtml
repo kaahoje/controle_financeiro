@@ -73,7 +73,11 @@
                     {
                         <div class="mt-2 d-flex align-items-center gap-2">
                             <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i> Anexada</span>
-                            <a asp-action="BaixarNotaFiscal" asp-route-id="@Model.Id" target="_blank" class="small text-decoration-none">
+                            <a href="javascript:void(0)"
+                               class="small text-decoration-none btn-visualizar-nf"
+                               data-url="@Url.Action("VisualizarNotaFiscal", new { id = Model.Id })"
+                               data-download-url="@Url.Action("BaixarNotaFiscal", new { id = Model.Id })"
+                               data-titulo="Nota Fiscal — @Model.Descricao">
                                 <i class="bi bi-file-earmark-pdf me-1"></i>@Model.ArquivoNotaFiscal
                             </a>
                         </div>
@@ -168,7 +172,7 @@ else
                                     {
                                         <div class="mt-2 d-flex align-items-center gap-2">
                                             <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i> Anexada</span>
-                                            <a asp-action="BaixarNotaFiscal" asp-route-id="@Model.Id" target="_blank" class="small text-decoration-none">
+                                            <a asp-action="VisualizarNotaFiscal" asp-route-id="@Model.Id" target="_blank" class="small text-decoration-none">
                                                 <i class="bi bi-file-earmark-pdf me-1"></i>@Model.ArquivoNotaFiscal
                                             </a>
                                         </div>

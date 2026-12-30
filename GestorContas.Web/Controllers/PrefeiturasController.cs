@@ -17,12 +17,14 @@ namespace GestorContas.Web.Controllers
             _context = context;
         }
 
-        private static async Task<string?> SalvarArquivoNotaFiscalAsync(IFormFile? arquivo)
+        private static async Task<string?> SalvarArquivoNotaFiscalAsync(IFormFile? arquivo, int? ano = null)
         {
             if (arquivo == null || arquivo.Length == 0)
                 return null;
 
-            Directory.CreateDirectory(PastaNotasFiscais);
+            var anoPasta = (ano.HasValue && ano.Value > 2000) ? ano.Value.ToString() : DateTime.Today.Year.ToString();
+            var pastaDestino = Path.Combine(PastaNotasFiscais, anoPasta);
+            Directory.CreateDirectory(pastaDestino);
 
             var nomeOriginal = Path.GetFileName(arquivo.FileName);
             var invalidChars = Path.GetInvalidFileNameChars();
@@ -30,14 +32,39 @@ namespace GestorContas.Web.Controllers
             if (string.IsNullOrWhiteSpace(nomeSeguro))
                 nomeSeguro = $"NFSe_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
 
-            var caminhoDestino = Path.Combine(PastaNotasFiscais, nomeSeguro);
+            var caminhoDestino = Path.Combine(pastaDestino, nomeSeguro);
             using (var stream = new FileStream(caminhoDestino, FileMode.Create, FileAccess.Write))
             {
                 await arquivo.CopyToAsync(stream);
             }
 
-            return nomeSeguro;
+            return $"{anoPasta}/{nomeSeguro}";
         }
+
+        private static string? ResolverCaminhoNotaFiscal(string? arquivoRelativo)
+        {
+            if (string.IsNullOrWhiteSpace(arquivoRelativo))
+                return null;
+
+            var baseDir = Path.GetFullPath(PastaNotasFiscais).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var relativoNormalizado = arquivoRelativo.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
+            var caminhoCompleto = Path.GetFullPath(Path.Combine(PastaNotasFiscais, relativoNormalizado));
+
+            if (!caminhoCompleto.StartsWith(baseDir, StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            return System.IO.File.Exists(caminhoCompleto) ? caminhoCompleto : null;
+        }
+
+        private static string ObterContentTypeNota(string caminhoArquivo) =>
+            Path.GetExtension(caminhoArquivo).ToLowerInvariant() switch
+            {
+                ".pdf" => "application/pdf",
+                ".xml" => "application/xml",
+                ".png" => "image/png",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                _ => "application/octet-stream"
+            };
 
         private bool IsAjaxRequest => Request.Headers["X-Requested-With"] == "XMLHttpRequest";
 
@@ -150,7 +177,7 @@ namespace GestorContas.Web.Controllers
 
             if (ModelState.IsValid)
             {
-                var nomeArquivo = await SalvarArquivoNotaFiscalAsync(arquivoNotaFiscal);
+                var nomeArquivo = await SalvarArquivoNotaFiscalAsync(arquivoNotaFiscal, prefeitura.VencimentoDaParcela?.Year);
                 if (!string.IsNullOrWhiteSpace(nomeArquivo))
                 {
                     prefeitura.ArquivoNotaFiscal = nomeArquivo;
@@ -219,7 +246,7 @@ namespace GestorContas.Web.Controllers
                             : null;
                     }
 
-                    var nomeArquivo = await SalvarArquivoNotaFiscalAsync(arquivoNotaFiscal);
+                    var nomeArquivo = await SalvarArquivoNotaFiscalAsync(arquivoNotaFiscal, prefeitura.VencimentoDaParcela?.Year);
                     if (!string.IsNullOrWhiteSpace(nomeArquivo))
                     {
                         prefeitura.ArquivoNotaFiscal = nomeArquivo;
@@ -317,29 +344,28 @@ namespace GestorContas.Web.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // GET: Prefeituras/VisualizarNotaFiscal/5
+        public async Task<IActionResult> VisualizarNotaFiscal(int id)
+        {
+            var prefeitura = await _context.Prefeituras.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
+            var caminhoCompleto = ResolverCaminhoNotaFiscal(prefeitura?.ArquivoNotaFiscal);
+            if (caminhoCompleto == null)
+                return NotFound("Arquivo da nota fiscal não encontrado.");
+
+            var contentType = ObterContentTypeNota(caminhoCompleto);
+            Response.Headers["Content-Disposition"] = $"inline; filename=\"{Path.GetFileName(caminhoCompleto)}\"";
+            return PhysicalFile(caminhoCompleto, contentType);
+        }
+
         // GET: Prefeituras/BaixarNotaFiscal/5
         public async Task<IActionResult> BaixarNotaFiscal(int id)
         {
             var prefeitura = await _context.Prefeituras.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
-            if (prefeitura == null || string.IsNullOrWhiteSpace(prefeitura.ArquivoNotaFiscal))
-                return NotFound();
-
-            var nomeSeguro = Path.GetFileName(prefeitura.ArquivoNotaFiscal);
-            var caminhoCompleto = Path.Combine(PastaNotasFiscais, nomeSeguro);
-            if (!System.IO.File.Exists(caminhoCompleto))
+            var caminhoCompleto = ResolverCaminhoNotaFiscal(prefeitura?.ArquivoNotaFiscal);
+            if (caminhoCompleto == null)
                 return NotFound("Arquivo da nota fiscal não encontrado.");
 
-            var ext = Path.GetExtension(nomeSeguro).ToLowerInvariant();
-            var contentType = ext switch
-            {
-                ".pdf" => "application/pdf",
-                ".xml" => "application/xml",
-                ".png" => "image/png",
-                ".jpg" or ".jpeg" => "image/jpeg",
-                _ => "application/octet-stream"
-            };
-
-            return PhysicalFile(caminhoCompleto, contentType, nomeSeguro);
+            return PhysicalFile(caminhoCompleto, ObterContentTypeNota(caminhoCompleto), Path.GetFileName(caminhoCompleto));
         }
 
         // POST: Prefeituras/ToggleRecebido/5
