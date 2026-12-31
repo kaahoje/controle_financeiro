@@ -464,7 +464,10 @@ namespace GestorContas.Web.Services.Dashboard
                 .ToList();
 
             var nfPendentes = prefeituras
-                .Where(p => Mei.MeiObrigacoesService.EhFaturamentoMeiCliente(p) && !p.NotaFiscalEmitida && string.IsNullOrWhiteSpace(p.ArquivoNotaFiscal))
+                .Where(p => Mei.MeiObrigacoesService.EhFaturamentoMeiCliente(p)
+                            && Mei.MeiObrigacoesService.ObterDataCompetenciaMei(p)?.Year == anoRef
+                            && !p.NotaFiscalEmitida
+                            && string.IsNullOrWhiteSpace(p.ArquivoNotaFiscal))
                 .Count();
 
             var dasMesRef = meiDasAno.FirstOrDefault(d => d.MesCompetencia == mesRef);
