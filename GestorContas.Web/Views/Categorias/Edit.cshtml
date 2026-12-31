@@ -19,10 +19,25 @@
                     </div>
                 </div>
                 <div class="col-12">
+                    <div class="form-floating">
+                        <select asp-for="NaturezaOrcamentaria" class="form-select" id="modal_edit_cat_natureza"
+                                asp-items="Html.GetEnumSelectList<GestorContas.Web.Models.Enums.NaturezaOrcamentariaCategoria>()"></select>
+                        <label asp-for="NaturezaOrcamentaria"><i class="bi bi-pie-chart-fill"></i> Natureza Orçamentária (Regra 50/30/20)</label>
+                    </div>
+                </div>
+                <div class="col-12">
                     <div class="form-check form-switch p-3 border rounded bg-light">
                         <input class="form-check-input" type="checkbox" asp-for="ParaTransferencia" id="modal_edit_cat_transf" style="margin-left: 0.1em;">
                         <label class="form-check-label ms-2" asp-for="ParaTransferencia">
                             <i class="bi bi-arrow-left-right text-info"></i> Marcador para Transferências Internas
+                        </label>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="form-check form-switch p-3 border rounded bg-light">
+                        <input class="form-check-input" type="checkbox" asp-for="EhImpostoMei" id="modal_edit_cat_imposto_mei" style="margin-left: 0.1em;">
+                        <label class="form-check-label ms-2" asp-for="EhImpostoMei">
+                            <i class="bi bi-receipt text-warning"></i> Tributo / Guia DAS MEI (conciliação automática)
                         </label>
                     </div>
                 </div>
@@ -55,6 +70,29 @@ else
                                         <input asp-for="Nome" class="form-control" id="nome" placeholder="Nome" autofocus />
                                         <label asp-for="Nome">Nome</label>
                                         <span asp-validation-for="Nome" class="text-danger"></span>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-floating">
+                                        <select asp-for="NaturezaOrcamentaria" class="form-select" id="naturezaOrcamentaria"
+                                                asp-items="Html.GetEnumSelectList<GestorContas.Web.Models.Enums.NaturezaOrcamentariaCategoria>()"></select>
+                                        <label asp-for="NaturezaOrcamentaria">Natureza Orçamentária (Regra 50/30/20)</label>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check form-switch p-3 border rounded bg-light">
+                                        <input class="form-check-input" type="checkbox" asp-for="ParaTransferencia" id="paraTransferencia" style="margin-left: 0.1em;">
+                                        <label class="form-check-label ms-2" asp-for="ParaTransferencia">
+                                            <i class="bi bi-arrow-left-right text-info"></i> Marcador para Transferências Internas
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check form-switch p-3 border rounded bg-light">
+                                        <input class="form-check-input" type="checkbox" asp-for="EhImpostoMei" id="ehImpostoMei" style="margin-left: 0.1em;">
+                                        <label class="form-check-label ms-2" asp-for="EhImpostoMei">
+                                            <i class="bi bi-receipt text-warning"></i> Tributo / Guia DAS MEI (conciliação automática)
+                                        </label>
                                     </div>
                                 </div>
                             </div>

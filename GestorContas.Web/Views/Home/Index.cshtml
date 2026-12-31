@@ -660,7 +660,7 @@
                             <td class="ps-4">
                                 <div class="d-flex flex-wrap align-items-center gap-2">
                                     <span class="fw-semibold text-dark">@item.CategoriaNome</span>
-                                    <span class="cf-pill @(item.NaturezaOrcamentaria == "Essencial" ? "cf-badge-blue" : "cf-badge-slate")" style="font-size: 0.67rem;">
+                                    <span class="cf-pill @(item.Natureza == GestorContas.Web.Models.Enums.NaturezaOrcamentariaCategoria.Essencial ? "cf-badge-blue" : "cf-badge-slate")" style="font-size: 0.67rem;">
                                         @item.NaturezaOrcamentaria
                                     </span>
                                     @if (item.IsNucleoPareto80)

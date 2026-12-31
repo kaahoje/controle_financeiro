@@ -54,6 +54,7 @@
                                 <tr>
                                     <th>Nome</th>
                                     <th>Descrição</th>
+                                    <th class="text-center">Classe Patrimonial</th>
                                     <th class="text-end">Saldo Inicial</th>
                                     <th class="text-center">Prazo no Extrato</th>
                                     <th class="text-center">Diagnóstico</th>
@@ -67,8 +68,33 @@
                                     <tr>
                                         <td class="fw-semibold">
                                             <i class="bi bi-wallet-fill text-primary"></i> @item.Nome
+                                            @if (item.Titularidade == GestorContas.Web.Models.Enums.TitularidadeConta.PessoaJuridica)
+                                            {
+                                                <span class="badge bg-dark ms-1">PJ</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-light text-secondary border ms-1">PF</span>
+                                            }
                                         </td>
                                         <td class="text-muted">@(item.Descricao ?? "-")</td>
+                                        <td class="text-center">
+                                            @switch (item.ClassePatrimonial)
+                                            {
+                                                case GestorContas.Web.Models.Enums.ClassePatrimonialConta.RendaFixaReserva:
+                                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Renda Fixa &amp; Reserva</span>
+                                                    break;
+                                                case GestorContas.Web.Models.Enums.ClassePatrimonialConta.RendaVariavelCripto:
+                                                    <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">Variável &amp; Cripto</span>
+                                                    break;
+                                                case GestorContas.Web.Models.Enums.ClassePatrimonialConta.PassivoCredito:
+                                                    <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">Passivo / Crédito</span>
+                                                    break;
+                                                default:
+                                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Liquidez Operacional</span>
+                                                    break;
+                                            }
+                                        </td>
                                         <td class="text-end fw-bold">@item.SaldoInicial.ToString("C")</td>
                                         <td class="text-center">
                                             @if (item.DiasToleranciaExtrato > 0)

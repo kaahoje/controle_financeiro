@@ -383,11 +383,6 @@
 
                 const lancamentos = await window.ExtratoPdfC6.extrairLancamentos(file, higienizarDescricaoExtrato);
 
-                const optC6 = Array.from(compConta.options).find(o => o.text.toUpperCase().includes('C6') && !o.text.includes(' - '));
-                if (optC6) {
-                    compConta.value = optC6.value;
-                }
-
                 parsedLancamentos = lancamentos;
                 executarComparacao();
             } catch (err) {

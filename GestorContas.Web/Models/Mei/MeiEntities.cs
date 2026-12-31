@@ -99,6 +99,18 @@ namespace GestorContas.Web.Models.Mei
         [Display(Name = "Data de Abertura do CNPJ")]
         public DateTime? DataAberturaCnpj { get; set; }
 
+        [Display(Name = "Conta Operacional PJ (MEI)")]
+        public int? ContaPjId { get; set; }
+
+        [ForeignKey(nameof(ContaPjId))]
+        public Conta? ContaPj { get; set; }
+
+        [Display(Name = "Categoria de Impostos / DAS")]
+        public int? CategoriaImpostoDasId { get; set; }
+
+        [ForeignKey(nameof(CategoriaImpostoDasId))]
+        public Categoria? CategoriaImpostoDas { get; set; }
+
         public DateTime DataAtualizacao { get; set; } = DateTime.Now;
     }
 
@@ -163,6 +175,11 @@ namespace GestorContas.Web.Models.Mei
         [Display(Name = "Observações")]
         [StringLength(1000)]
         public string? Observacoes { get; set; }
+
+        public int? LancamentoOrigemId { get; set; }
+
+        [ForeignKey(nameof(LancamentoOrigemId))]
+        public Lancamento? LancamentoOrigem { get; set; }
 
         public DateTime DataAtualizacao { get; set; } = DateTime.Now;
 
@@ -231,6 +248,11 @@ namespace GestorContas.Web.Models.Mei
         [Display(Name = "Observações")]
         [StringLength(1000)]
         public string? Observacoes { get; set; }
+
+        public int? LancamentoOrigemId { get; set; }
+
+        [ForeignKey(nameof(LancamentoOrigemId))]
+        public Lancamento? LancamentoOrigem { get; set; }
 
         public DateTime DataAtualizacao { get; set; } = DateTime.Now;
     }

@@ -54,7 +54,21 @@
                 <input asp-for="DataAberturaCnpj" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" />
                 <small class="text-muted">Usada se abriu no ano corrente (teto proporcional).</small>
             </div>
-            <div class="col-md-8 d-flex align-items-center">
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Conta Operacional PJ (MEI)</label>
+                <select asp-for="ContaPjId" class="form-select" asp-items="ViewBag.ContasList">
+                    <option value="">Todas as contas de titularidade PJ</option>
+                </select>
+                <small class="text-muted">Referência usada nas despesas PJ e baixa do DAS.</small>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">Categoria de Impostos / DAS</label>
+                <select asp-for="CategoriaImpostoDasId" class="form-select" asp-items="ViewBag.CategoriasImpostoList">
+                    <option value="">Categorias marcadas como Tributo MEI</option>
+                </select>
+                <small class="text-muted">Referência usada para conciliar guias DAS no extrato.</small>
+            </div>
+            <div class="col-12 d-flex align-items-center">
                 <div class="form-check form-switch mt-3">
                     <input class="form-check-input" type="checkbox" asp-for="PossuiEmpregado" id="cfgPossuiEmpregado" />
                     <label class="form-check-label fw-bold" for="cfgPossuiEmpregado">

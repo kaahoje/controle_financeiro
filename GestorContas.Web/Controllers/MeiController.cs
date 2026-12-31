@@ -272,6 +272,7 @@ namespace GestorContas.Web.Controllers
                 existente.DataPagamento = model.DataPagamento;
                 existente.CodigoDocumentoOuPix = model.CodigoDocumentoOuPix;
                 existente.Observacoes = model.Observacoes;
+                existente.LancamentoOrigemId = null;
                 existente.DataAtualizacao = DateTime.Now;
             }
 
@@ -500,6 +501,13 @@ namespace GestorContas.Web.Controllers
         public async Task<IActionResult> ConfigurarMei()
         {
             var config = await _meiService.ObterConfiguracaoAsync();
+            ViewBag.ContasList = new Microsoft.AspNetCore.Mvc.Rendering.SelectList(
+                await _context.Contas.AsNoTracking().OrderByDescending(c => c.Titularidade).ThenBy(c => c.Nome).ToListAsync(),
+                "Id", "Nome", config.ContaPjId);
+            ViewBag.CategoriasImpostoList = new Microsoft.AspNetCore.Mvc.Rendering.SelectList(
+                await _context.Categorias.AsNoTracking().Where(c => !c.ParaTransferencia).OrderBy(c => c.Nome).ToListAsync(),
+                "Id", "Nome", config.CategoriaImpostoDasId);
+
             if (IsAjaxRequest)
                 return PartialView(config);
 
@@ -522,6 +530,8 @@ namespace GestorContas.Web.Controllers
             config.ValorPadraoDas = model.ValorPadraoDas > 0 ? model.ValorPadraoDas : _meiService.ObterValorPadraoDas2026(model.TipoAtividade);
             config.PossuiEmpregado = model.PossuiEmpregado;
             config.DataAberturaCnpj = model.DataAberturaCnpj;
+            config.ContaPjId = model.ContaPjId;
+            config.CategoriaImpostoDasId = model.CategoriaImpostoDasId;
             config.DataAtualizacao = DateTime.Now;
 
             await _context.SaveChangesAsync();

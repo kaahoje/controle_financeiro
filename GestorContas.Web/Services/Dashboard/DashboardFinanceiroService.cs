@@ -112,7 +112,7 @@ namespace GestorContas.Web.Services.Dashboard
                 lctsConta ??= new List<Lancamento>();
 
                 var saldoAteFimMes = CalcularSaldoContaAte(conta, lctsConta, fimMes);
-                var (classe, icone, badge) = ClassificarConta(conta, saldoAteFimMes);
+                var (classe, icone, badge) = ObterApresentacaoConta(conta, saldoAteFimMes);
 
                 saldosContasFimMes.Add(new ContaSaldoViewModel
                 {
@@ -122,6 +122,8 @@ namespace GestorContas.Web.Services.Dashboard
                     Ativa = conta.Ativa,
                     ConsiderarNoDiagnostico = conta.ConsiderarNoDiagnostico,
                     DiasToleranciaExtrato = conta.DiasToleranciaExtrato,
+                    ClassePatrimonialTipo = conta.ClassePatrimonial,
+                    Titularidade = conta.Titularidade,
                     Saldo = saldoAteFimMes,
                     ClassePatrimonial = classe,
                     IconeCss = icone,
@@ -130,9 +132,9 @@ namespace GestorContas.Web.Services.Dashboard
             }
 
             var contasProprias = saldosContasFimMes.Where(c => c.ConsiderarNoDiagnostico).ToList();
-            var ativosLiquidez = contasProprias.Where(c => c.ClassePatrimonial == "Liquidez Operacional" && c.Saldo > 0).Sum(c => c.Saldo);
-            var ativosRendaFixa = contasProprias.Where(c => c.ClassePatrimonial == "Renda Fixa & Reserva" && c.Saldo > 0).Sum(c => c.Saldo);
-            var ativosRendaVariavel = contasProprias.Where(c => c.ClassePatrimonial == "Renda Variável & Cripto" && c.Saldo > 0).Sum(c => c.Saldo);
+            var ativosRendaFixa = contasProprias.Where(c => c.ClassePatrimonialTipo == ClassePatrimonialConta.RendaFixaReserva && c.Saldo > 0).Sum(c => c.Saldo);
+            var ativosRendaVariavel = contasProprias.Where(c => c.ClassePatrimonialTipo == ClassePatrimonialConta.RendaVariavelCripto && c.Saldo > 0).Sum(c => c.Saldo);
+            var ativosLiquidez = contasProprias.Where(c => (c.ClassePatrimonialTipo == ClassePatrimonialConta.LiquidezOperacional || c.ClassePatrimonialTipo == ClassePatrimonialConta.PassivoCredito) && c.Saldo > 0).Sum(c => c.Saldo);
             var ativosTotais = ativosLiquidez + ativosRendaFixa + ativosRendaVariavel;
             var passivosTotais = contasProprias.Where(c => c.Saldo < 0).Sum(c => Math.Abs(c.Saldo));
             var patrimonioLiquidoFimMes = ativosTotais - passivosTotais;
@@ -208,8 +210,8 @@ namespace GestorContas.Web.Services.Dashboard
                 .Where(l =>
                 {
                     if (!contasPorId.TryGetValue(l.ContaId, out var ct)) return false;
-                    var (cls, _, _) = ClassificarConta(ct, 1m);
-                    return cls == "Renda Fixa & Reserva" || cls == "Renda Variável & Cripto";
+                    return ct.ClassePatrimonial == ClassePatrimonialConta.RendaFixaReserva
+                        || ct.ClassePatrimonial == ClassePatrimonialConta.RendaVariavelCripto;
                 })
                 .Sum(l => l.Valor);
 
@@ -341,8 +343,11 @@ namespace GestorContas.Web.Services.Dashboard
                 if (acumuladoPareto >= 80m)
                     pareto80Cruzado = true;
 
-                var natureza = ClassificarNaturezaCategoria(item.Nome);
-                if (natureza == "Essencial")
+                var naturezaEnum = categoriasPorId.TryGetValue(item.CategoriaId, out var catRef)
+                    ? catRef.NaturezaOrcamentaria
+                    : NaturezaOrcamentariaCategoria.Flexivel;
+
+                if (naturezaEnum == NaturezaOrcamentariaCategoria.Essencial)
                     totalEssenciais += item.Total;
                 else
                     totalFlexiveis += item.Total;
@@ -377,7 +382,8 @@ namespace GestorContas.Web.Services.Dashboard
                     Media6Meses = Math.Round(media6MCat, 2),
                     VariacaoVsMediaPercentual = variacaoVsMedia,
                     ZScore = zScore,
-                    NaturezaOrcamentaria = natureza,
+                    Natureza = naturezaEnum,
+                    NaturezaOrcamentaria = naturezaEnum == NaturezaOrcamentariaCategoria.Essencial ? "Essencial" : "Flexível",
                     IsNucleoPareto80 = isPareto80,
                     IsAnomaliaEstatistica = isAnomalia
                 });
@@ -634,41 +640,20 @@ namespace GestorContas.Web.Services.Dashboard
             return total;
         }
 
-        private static (string Classe, string Icone, string Badge) ClassificarConta(Conta conta, decimal saldoAtual)
+        private static (string Rotulo, string Icone, string Badge) ObterApresentacaoConta(Conta conta, decimal saldoAtual)
         {
             if (!conta.ConsiderarNoDiagnostico)
                 return ("Custódia / Terceiros", "bi-people-fill", "cf-badge-slate");
 
-            var texto = RemoverAcentos($"{conta.Nome} {conta.Descricao}").ToLowerInvariant();
-
-            if (saldoAtual < 0 || texto.Contains("emprestimo") || texto.Contains("financiamento") || texto.Contains("divida"))
+            if (conta.ClassePatrimonial == ClassePatrimonialConta.PassivoCredito || saldoAtual < 0)
                 return ("Passivo / Crédito", "bi-exclamation-diamond-fill", "cf-badge-red");
 
-            if (texto.Contains("cripto") || texto.Contains("btc") || texto.Contains("bitcoin") ||
-                texto.Contains("acoes") || texto.Contains("fii") || texto.Contains("bolsa") || texto.Contains("variavel"))
-                return ("Renda Variável & Cripto", "bi-currency-bitcoin", "cf-badge-purple");
-
-            if (texto.Contains("cdb") || texto.Contains("rdb") || texto.Contains("poupanca") ||
-                texto.Contains("tesouro") || texto.Contains("selic") || texto.Contains("lci") ||
-                texto.Contains("lca") || texto.Contains("reserva") || texto.Contains("invest"))
-                return ("Renda Fixa & Reserva", "bi-safe2-fill", "cf-badge-emerald");
-
-            return ("Liquidez Operacional", "bi-bank2", "cf-badge-blue");
-        }
-
-        private static string ClassificarNaturezaCategoria(string nomeCategoria)
-        {
-            var norm = RemoverAcentos(nomeCategoria).ToLowerInvariant();
-            string[] palavrasEssenciais =
+            return conta.ClassePatrimonial switch
             {
-                "aluguel", "moradia", "condominio", "energia", "luz", "edp", "agua", "gas", "comgas",
-                "internet", "telefone", "celular", "vivo", "claro", "tim", "desktop",
-                "mercado", "supermercado", "alimentacao", "feira", "acougue",
-                "saude", "farmacia", "medico", "clinica", "combustivel", "posto", "transporte",
-                "educacao", "escola", "faculdade", "imposto", "das", "mei", "tributo", "iptu", "ipva", "receita federal"
+                ClassePatrimonialConta.RendaVariavelCripto => ("Renda Variável & Cripto", "bi-currency-bitcoin", "cf-badge-purple"),
+                ClassePatrimonialConta.RendaFixaReserva => ("Renda Fixa & Reserva", "bi-safe2-fill", "cf-badge-emerald"),
+                _ => ("Liquidez Operacional", "bi-bank2", "cf-badge-blue")
             };
-
-            return palavrasEssenciais.Any(p => norm.Contains(p)) ? "Essencial" : "Flexível";
         }
 
         private static string ClassificarHhi(int hhi)
@@ -866,19 +851,6 @@ namespace GestorContas.Web.Services.Dashboard
                 EixoSolvenciaCompliance = Math.Round(eixoSolvencia, 0),
                 Insights = insights.Take(4).ToList()
             };
-        }
-
-        private static string RemoverAcentos(string texto)
-        {
-            if (string.IsNullOrWhiteSpace(texto)) return string.Empty;
-            var normalized = texto.Normalize(NormalizationForm.FormD);
-            var sb = new StringBuilder(normalized.Length);
-            foreach (var c in normalized)
-            {
-                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
-                    sb.Append(c);
-            }
-            return sb.ToString().Normalize(NormalizationForm.FormC);
         }
     }
 }

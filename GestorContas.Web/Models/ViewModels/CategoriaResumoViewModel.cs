@@ -13,6 +13,7 @@ namespace GestorContas.Web.Models.ViewModels
         public decimal Media6Meses { get; set; }
         public decimal VariacaoVsMediaPercentual { get; set; }
         public decimal ZScore { get; set; }
+        public GestorContas.Web.Models.Enums.NaturezaOrcamentariaCategoria Natureza { get; set; } = GestorContas.Web.Models.Enums.NaturezaOrcamentariaCategoria.Flexivel;
         public string NaturezaOrcamentaria { get; set; } = "Flexível";
         public bool IsNucleoPareto80 { get; set; }
         public bool IsAnomaliaEstatistica { get; set; }

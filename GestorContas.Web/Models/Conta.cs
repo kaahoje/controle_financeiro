@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using GestorContas.Web.Models.Enums;
 
 namespace GestorContas.Web.Models
 {
@@ -21,6 +22,12 @@ namespace GestorContas.Web.Models
         [Column(TypeName = "decimal(18,2)")]
         [Display(Name = "Saldo Inicial")]
         public decimal SaldoInicial { get; set; } = 0;
+
+        [Display(Name = "Classe Patrimonial")]
+        public ClassePatrimonialConta ClassePatrimonial { get; set; } = ClassePatrimonialConta.LiquidezOperacional;
+
+        [Display(Name = "Titularidade")]
+        public TitularidadeConta Titularidade { get; set; } = TitularidadeConta.PessoaFisica;
 
         [Display(Name = "Ativa")]
         public bool Ativa { get; set; } = true;

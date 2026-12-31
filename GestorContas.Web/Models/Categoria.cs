@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using GestorContas.Web.Models.Enums;
 
 namespace GestorContas.Web.Models
 {
@@ -13,8 +14,14 @@ namespace GestorContas.Web.Models
         [Display(Name = "Nome")]
         public string Nome { get; set; }
 
+        [Display(Name = "Natureza Orçamentária (50/30/20)")]
+        public NaturezaOrcamentariaCategoria NaturezaOrcamentaria { get; set; } = NaturezaOrcamentariaCategoria.Flexivel;
+
         [Display(Name = "Transferência Interna?")]
         public bool ParaTransferencia { get; set; }
+
+        [Display(Name = "Tributo / Guia DAS MEI?")]
+        public bool EhImpostoMei { get; set; } = false;
 
         // Navigation property
         public ICollection<Lancamento>? Lancamentos { get; set; }

@@ -263,12 +263,6 @@
 
                 const lancamentos = await window.ExtratoPdfC6.extrairLancamentos(file, higienizarDescricaoExtrato);
 
-                // Seleciona automaticamente a conta C6 se encontrada no combo
-                const optC6 = Array.from(globalConta.options).find(o => o.text.toUpperCase().includes('C6') && !o.text.includes(' - '));
-                if (optC6) {
-                    globalConta.value = optC6.value;
-                }
-
                 if (lancamentos.length === 0) {
                     Swal.fire('Aviso', 'Nenhum lançamento válido foi encontrado no extrato PDF do C6 Bank.', 'warning');
                 }

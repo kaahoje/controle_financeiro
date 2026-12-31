@@ -187,6 +187,50 @@ using (var scope = app.Services.CreateScope())
             context.Database.ExecuteSqlRaw("ALTER TABLE MeiCertidoesRegularidade ADD COLUMN MonitorarValidade INTEGER NOT NULL DEFAULT 0;");
         }
 
+        // Colunas tipadas em Categorias: NaturezaOrcamentaria (1=Essencial, 2=Flexivel) e EhImpostoMei
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT NaturezaOrcamentaria FROM Categorias LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE Categorias ADD COLUMN NaturezaOrcamentaria INTEGER NOT NULL DEFAULT 2;");
+            context.Database.ExecuteSqlRaw("UPDATE Categorias SET NaturezaOrcamentaria = 1 WHERE Id IN (1, 2, 3, 4, 5, 6, 8, 9, 11, 15, 16, 17, 19, 20, 21, 22);");
+        }
+
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT EhImpostoMei FROM Categorias LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE Categorias ADD COLUMN EhImpostoMei INTEGER NOT NULL DEFAULT 0;");
+            context.Database.ExecuteSqlRaw("UPDATE Categorias SET EhImpostoMei = 1 WHERE Id = 20;");
+        }
+
+        // Colunas tipadas em Contas: ClassePatrimonial (1=Liquidez, 2=RendaFixa, 3=VariavelCripto, 4=PassivoCredito) e Titularidade (1=PF, 2=PJ)
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT ClassePatrimonial FROM Contas LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE Contas ADD COLUMN ClassePatrimonial INTEGER NOT NULL DEFAULT 1;");
+            context.Database.ExecuteSqlRaw("UPDATE Contas SET ClassePatrimonial = 2 WHERE Id IN (10, 14, 16, 17, 20);");
+            context.Database.ExecuteSqlRaw("UPDATE Contas SET ClassePatrimonial = 3 WHERE Id IN (13, 15);");
+            context.Database.ExecuteSqlRaw("UPDATE Contas SET ClassePatrimonial = 4 WHERE Id IN (11, 19);");
+        }
+
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT Titularidade FROM Contas LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE Contas ADD COLUMN Titularidade INTEGER NOT NULL DEFAULT 1;");
+            context.Database.ExecuteSqlRaw("UPDATE Contas SET Titularidade = 2 WHERE Id IN (5, 20);");
+        }
+
         // Novas colunas em Prefeituras para vínculo com faturamento MEI, NFS-e, recebimento efetivo e cliente
         var colunasPrefeituras = new (string Nome, string Definicao)[]
         {
@@ -226,6 +270,8 @@ using (var scope = app.Services.CreateScope())
                 ValorPadraoDas TEXT NOT NULL DEFAULT '86.05',
                 PossuiEmpregado INTEGER NOT NULL DEFAULT 0,
                 DataAberturaCnpj TEXT NULL,
+                ContaPjId INTEGER NULL,
+                CategoriaImpostoDasId INTEGER NULL,
                 DataAtualizacao TEXT NOT NULL
             );
 
@@ -264,6 +310,7 @@ using (var scope = app.Services.CreateScope())
                 DataPagamento TEXT NULL,
                 CodigoDocumentoOuPix TEXT NULL,
                 Observacoes TEXT NULL,
+                LancamentoOrigemId INTEGER NULL,
                 DataAtualizacao TEXT NOT NULL
             );
             CREATE UNIQUE INDEX IF NOT EXISTS IX_MeiDasMensais_AnoCompetencia_MesCompetencia ON MeiDasMensais (AnoCompetencia, MesCompetencia);
@@ -316,6 +363,37 @@ using (var scope = app.Services.CreateScope())
             CREATE INDEX IF NOT EXISTS IX_MeiChecklistItensMensais_Ano_Mes ON MeiChecklistItensMensais (Ano, Mes);
         ");
 
+        // Colunas de referência (FK) em MeiConfiguracoes e MeiDasMensais para bases existentes
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT ContaPjId FROM MeiConfiguracoes LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE MeiConfiguracoes ADD COLUMN ContaPjId INTEGER NULL;");
+            context.Database.ExecuteSqlRaw("UPDATE MeiConfiguracoes SET ContaPjId = 5 WHERE ContaPjId IS NULL AND EXISTS (SELECT 1 FROM Contas WHERE Id = 5);");
+        }
+
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT CategoriaImpostoDasId FROM MeiConfiguracoes LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE MeiConfiguracoes ADD COLUMN CategoriaImpostoDasId INTEGER NULL;");
+            context.Database.ExecuteSqlRaw("UPDATE MeiConfiguracoes SET CategoriaImpostoDasId = 20 WHERE CategoriaImpostoDasId IS NULL AND EXISTS (SELECT 1 FROM Categorias WHERE Id = 20);");
+        }
+
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT LancamentoOrigemId FROM MeiDasMensais LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE MeiDasMensais ADD COLUMN LancamentoOrigemId INTEGER NULL;");
+            context.Database.ExecuteSqlRaw("DELETE FROM MeiDasMensais WHERE LancamentoOrigemId IS NULL AND Observacoes LIKE '[Auto-Extrato PJ]%';");
+        }
+
         if (!context.MeiConfiguracoes.Any())
         {
             context.MeiConfiguracoes.Add(new GestorContas.Web.Models.Mei.MeiConfiguracao
@@ -324,6 +402,8 @@ using (var scope = app.Services.CreateScope())
                 LimiteAnualFaturamento = 81000m,
                 ValorPadraoDas = 86.05m,
                 PossuiEmpregado = false,
+                ContaPjId = context.Contas.Any(c => c.Id == 5) ? 5 : null,
+                CategoriaImpostoDasId = context.Categorias.Any(c => c.Id == 20) ? 20 : null,
                 DataAtualizacao = DateTime.Now
             });
             context.SaveChanges();

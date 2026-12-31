@@ -53,6 +53,7 @@
                             <thead class="table-dark">
                                 <tr>
                                     <th>Nome</th>
+                                    <th class="text-center">Classificação Orçamentária</th>
                                     <th class="text-center">Ações</th>
                                 </tr>
                             </thead>
@@ -62,10 +63,30 @@
                                     <tr>
                                         <td class="fw-semibold">
                                             <i class="bi bi-tag-fill text-primary"></i> @item.Nome
+                                            @if (item.EhImpostoMei)
+                                            {
+                                                <span class="badge bg-warning text-dark ms-2" title="Categoria vinculada à quitação automática de DAS/Tributos MEI">
+                                                    <i class="bi bi-receipt"></i> Tributo / DAS MEI
+                                                </span>
+                                            }
+                                        </td>
+                                        <td class="text-center">
                                             @if (item.ParaTransferencia)
                                             {
-                                                <span class="badge bg-info text-dark ms-2" title="Categoria de Transferência Interna">
-                                                    <i class="bi bi-arrow-left-right"></i> Transferência
+                                                <span class="badge bg-info text-dark" title="Movimentação neutra entre contas próprias">
+                                                    <i class="bi bi-arrow-left-right"></i> Transferência Interna
+                                                </span>
+                                            }
+                                            else if (item.NaturezaOrcamentaria == GestorContas.Web.Models.Enums.NaturezaOrcamentariaCategoria.Essencial)
+                                            {
+                                                <span class="badge bg-primary" title="Regra 50/30/20: Necessidades e custos estruturais">
+                                                    Essencial (50%)
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary" title="Regra 50/30/20: Estilo de vida e gastos flexíveis">
+                                                    Flexível (30%)
                                                 </span>
                                             }
                                         </td>

@@ -92,19 +92,20 @@ namespace GestorContas.Web.Services.Mei
         {
             if (ano <= 0) return;
 
-            var pagamentosImpostosPj = await _context.Lancamentos
+            var config = await ObterConfiguracaoAsync();
+
+            var lancamentosSaidaAno = await _context.Lancamentos
                 .AsNoTracking()
                 .Include(l => l.Conta)
                 .Include(l => l.Categoria)
-                .Where(l => l.Tipo == TipoLancamento.Saida
-                            && l.Data.Year == ano
-                            && l.Conta != null
-                            && l.Conta.Nome.Contains("PJ")
-                            && l.Categoria != null
-                            && l.Categoria.Nome == "IMPOSTOS")
+                .Where(l => l.Tipo == TipoLancamento.Saida && l.Data.Year == ano)
                 .OrderBy(l => l.Data)
                 .ThenBy(l => l.Id)
                 .ToListAsync();
+
+            var pagamentosImpostosPj = lancamentosSaidaAno
+                .Where(l => EhLancamentoContaPj(l, config) && EhCategoriaImpostoDas(l, config))
+                .ToList();
 
             if (!pagamentosImpostosPj.Any())
                 return;
@@ -116,10 +117,9 @@ namespace GestorContas.Web.Services.Mei
             var porMes = dasExistentes.ToDictionary(d => d.MesCompetencia);
             var mesesPagos = new HashSet<int>(
                 dasExistentes
-                    .Where(d => d.Pago && (string.IsNullOrEmpty(d.Observacoes) || !d.Observacoes.Contains("[Auto-Extrato PJ]")))
+                    .Where(d => d.Pago && !d.LancamentoOrigemId.HasValue)
                     .Select(d => d.MesCompetencia));
 
-            var config = await ObterConfiguracaoAsync();
             var (inss, icms, iss) = ObterComposicaoDas2026(config.TipoAtividade);
             var hoje = DateTime.Today;
             var atribuicoes = new Dictionary<int, Lancamento>();
@@ -166,16 +166,15 @@ namespace GestorContas.Web.Services.Mei
                 return;
 
             var checklistDas = await _context.MeiChecklistItensMensais
-                .Where(c => c.Ano == ano && c.CodigoPadrao == "PAGAMENTO_DAS")
+                .Where(c => (c.Ano == ano || c.Ano == ano + 1) && c.CodigoPadrao == "PAGAMENTO_DAS")
                 .ToListAsync();
 
             bool alterou = false;
             foreach (var (mesComp, pag) in atribuicoes.OrderBy(kv => kv.Key))
             {
-                var dataVenc = CalcularVencimentoDia20(
-                    new DateTime(ano, mesComp, 1).AddMonths(1).Year,
-                    new DateTime(ano, mesComp, 1).AddMonths(1).Month);
-                var obsAuto = $"[Auto-Extrato PJ] Lançamento #{pag.Id}: {pag.Descricao} ({pag.Data:dd/MM/yyyy})";
+                var dtVencMes = new DateTime(ano, mesComp, 1).AddMonths(1);
+                var dataVenc = CalcularVencimentoDia20(dtVencMes.Year, dtVencMes.Month);
+                var obsAuto = $"Extrato PJ #{pag.Id}: {pag.Descricao} ({pag.Data:dd/MM/yyyy})";
 
                 if (!porMes.TryGetValue(mesComp, out var das))
                 {
@@ -192,26 +191,28 @@ namespace GestorContas.Web.Services.Mei
                         Pago = true,
                         DataPagamento = pag.Data,
                         Observacoes = obsAuto,
+                        LancamentoOrigemId = pag.Id,
                         DataAtualizacao = DateTime.Now
                     };
                     _context.MeiDasMensais.Add(das);
                     alterou = true;
                 }
-                else if (!das.Pago || (das.Observacoes?.Contains("[Auto-Extrato PJ]") ?? false))
+                else if (!das.Pago || das.LancamentoOrigemId.HasValue)
                 {
-                    if (!das.Pago || das.ValorTotal != pag.Valor || das.DataPagamento != pag.Data || das.Observacoes != obsAuto)
+                    if (!das.Pago || das.LancamentoOrigemId != pag.Id || das.ValorTotal != pag.Valor || das.DataPagamento != pag.Data || das.Observacoes != obsAuto)
                     {
                         das.ValorTotal = pag.Valor;
                         das.MultaJuros = Math.Max(0m, pag.Valor - (das.ValorInss + das.ValorIcms + das.ValorIss));
                         das.Pago = true;
                         das.DataPagamento = pag.Data;
                         das.Observacoes = obsAuto;
+                        das.LancamentoOrigemId = pag.Id;
                         das.DataAtualizacao = DateTime.Now;
                         alterou = true;
                     }
                 }
 
-                var itemCheck = checklistDas.FirstOrDefault(c => c.Mes == mesComp);
+                var itemCheck = checklistDas.FirstOrDefault(c => c.Ano == dtVencMes.Year && c.Mes == dtVencMes.Month);
                 if (itemCheck != null && !itemCheck.Concluido)
                 {
                     itemCheck.Concluido = true;
@@ -222,6 +223,22 @@ namespace GestorContas.Web.Services.Mei
 
             if (alterou)
                 await _context.SaveChangesAsync();
+        }
+
+        private static bool EhLancamentoContaPj(Lancamento l, MeiConfiguracao config)
+        {
+            if (config.ContaPjId.HasValue)
+                return l.ContaId == config.ContaPjId.Value;
+
+            return l.Conta != null && l.Conta.Titularidade == TitularidadeConta.PessoaJuridica;
+        }
+
+        private static bool EhCategoriaImpostoDas(Lancamento l, MeiConfiguracao config)
+        {
+            if (config.CategoriaImpostoDasId.HasValue && l.CategoriaId == config.CategoriaImpostoDasId.Value)
+                return true;
+
+            return l.Categoria != null && l.Categoria.EhImpostoMei;
         }
 
         public async Task<PainelMeiPrefeiturasViewModel> ConstruirPainelMeiAsync(int mesFiltro, int anoFiltro)
@@ -849,19 +866,21 @@ namespace GestorContas.Web.Services.Mei
             var totalComNota = recebimentosMei.Where(TemNota).Sum(p => p.Valor ?? 0m);
             var totalSemNota = recebimentosMei.Where(p => !TemNota(p)).Sum(p => p.Valor ?? 0m);
 
-            var despesasPjLista = await _context.Lancamentos.AsNoTracking()
+            var despesasPjMesBruto = await _context.Lancamentos.AsNoTracking()
                 .Include(l => l.Conta)
                 .Include(l => l.Categoria)
                 .Where(l => l.Tipo == TipoLancamento.Saida
                             && !l.EhRetiradaLucro
                             && l.Data.Year == ano
                             && l.Data.Month == mes
-                            && l.Conta != null
-                            && l.Conta.Nome.Contains("PJ")
                             && (l.Categoria == null || !l.Categoria.ParaTransferencia))
                 .OrderBy(l => l.Data)
                 .ThenBy(l => l.Id)
                 .ToListAsync();
+
+            var despesasPjLista = despesasPjMesBruto
+                .Where(l => EhLancamentoContaPj(l, config))
+                .ToList();
 
             var despesasPjMes = despesasPjLista.Sum(l => l.Valor);
 
@@ -1093,18 +1112,19 @@ namespace GestorContas.Web.Services.Mei
             var prefeituras = todosMei
                 .Where(p => ObterDataCompetenciaMei(p)?.Year == ano)
                 .ToList();
-            var despesasPjAno = await _context.Lancamentos.AsNoTracking()
+            var despesasPjAnoBruto = await _context.Lancamentos.AsNoTracking()
                 .Include(l => l.Conta)
                 .Include(l => l.Categoria)
                 .Where(l => l.Tipo == TipoLancamento.Saida
                             && !l.EhRetiradaLucro
                             && l.Data.Year == ano
-                            && l.Conta != null
-                            && l.Conta.Nome.Contains("PJ")
                             && (l.Categoria == null || !l.Categoria.ParaTransferencia))
                 .OrderBy(l => l.Data)
                 .ThenBy(l => l.Id)
                 .ToListAsync();
+            var despesasPjAno = despesasPjAnoBruto
+                .Where(l => EhLancamentoContaPj(l, config))
+                .ToList();
             var relatorios = await _context.MeiRelatoriosMensais.AsNoTracking()
                 .Where(r => r.Ano == ano)
                 .ToListAsync();
@@ -1172,7 +1192,7 @@ namespace GestorContas.Web.Services.Mei
 
             var totalDespesas = relatorios.Sum(r => r.TotalDespesasComprovadasMes);
             var totalImpostosPjExtrato = despesasPjAno
-                .Where(l => l.Categoria != null && l.Categoria.Nome == "IMPOSTOS")
+                .Where(l => EhCategoriaImpostoDas(l, config))
                 .Sum(l => l.Valor);
             var parcelaIsenta = Math.Round((totalComercioInd * 0.08m) + (totalServicos * 0.32m), 2);
             var lucroLiquido = Math.Max(0m, totalConsolidado - totalDespesas);

@@ -56,6 +56,14 @@ namespace GestorContas.Web.Data
             {
                 e.Property(x => x.LimiteAnualFaturamento).HasPrecision(18, 2);
                 e.Property(x => x.ValorPadraoDas).HasPrecision(18, 2);
+                e.HasOne(x => x.ContaPj)
+                    .WithMany()
+                    .HasForeignKey(x => x.ContaPjId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(x => x.CategoriaImpostoDas)
+                    .WithMany()
+                    .HasForeignKey(x => x.CategoriaImpostoDasId)
+                    .OnDelete(DeleteBehavior.SetNull);
             });
 
             modelBuilder.Entity<MeiRelatorioMensal>(e =>
@@ -78,6 +86,10 @@ namespace GestorContas.Web.Data
                 e.Property(x => x.ValorIss).HasPrecision(18, 2);
                 e.Property(x => x.MultaJuros).HasPrecision(18, 2);
                 e.Property(x => x.ValorTotal).HasPrecision(18, 2);
+                e.HasOne(x => x.LancamentoOrigem)
+                    .WithMany()
+                    .HasForeignKey(x => x.LancamentoOrigemId)
+                    .OnDelete(DeleteBehavior.SetNull);
             });
 
             modelBuilder.Entity<MeiDeclaracaoAnual>(e =>
@@ -95,22 +107,22 @@ namespace GestorContas.Web.Data
 
             // Seed initial data for Categorias
             modelBuilder.Entity<Categoria>().HasData(
-                new Categoria { Id = 1, Nome = "Salário" },
-                new Categoria { Id = 2, Nome = "Aluguel" },
-                new Categoria { Id = 3, Nome = "Energia" },
-                new Categoria { Id = 4, Nome = "Água" },
-                new Categoria { Id = 5, Nome = "Internet" },
-                new Categoria { Id = 6, Nome = "Mercado" }
+                new Categoria { Id = 1, Nome = "Salário", NaturezaOrcamentaria = Models.Enums.NaturezaOrcamentariaCategoria.Essencial },
+                new Categoria { Id = 2, Nome = "Aluguel", NaturezaOrcamentaria = Models.Enums.NaturezaOrcamentariaCategoria.Essencial },
+                new Categoria { Id = 3, Nome = "Energia", NaturezaOrcamentaria = Models.Enums.NaturezaOrcamentariaCategoria.Essencial },
+                new Categoria { Id = 4, Nome = "Água", NaturezaOrcamentaria = Models.Enums.NaturezaOrcamentariaCategoria.Essencial },
+                new Categoria { Id = 5, Nome = "Internet", NaturezaOrcamentaria = Models.Enums.NaturezaOrcamentariaCategoria.Essencial },
+                new Categoria { Id = 6, Nome = "Mercado", NaturezaOrcamentaria = Models.Enums.NaturezaOrcamentariaCategoria.Essencial }
             );
 
             // Seed initial data for Contas
             modelBuilder.Entity<Conta>().HasData(
                 new Conta { Id = 1, Nome = "Dinheiro", Descricao = "Dinheiro em espécie", SaldoInicial = 0, Ativa = true },
-                new Conta { Id = 2, Nome = "Cartão de Crédito", Descricao = "Cartão de crédito principal", SaldoInicial = 0, Ativa = true },
+                new Conta { Id = 2, Nome = "Cartão de Crédito", Descricao = "Cartão de crédito principal", SaldoInicial = 0, Ativa = true, ClassePatrimonial = Models.Enums.ClassePatrimonialConta.PassivoCredito },
                 new Conta { Id = 3, Nome = "Cartão de Débito", Descricao = "Cartão de débito", SaldoInicial = 0, Ativa = true },
                 new Conta { Id = 4, Nome = "PIX", Descricao = "Transferências via PIX", SaldoInicial = 0, Ativa = true },
                 new Conta { Id = 5, Nome = "Conta Corrente", Descricao = "Conta corrente bancária", SaldoInicial = 0, Ativa = true },
-                new Conta { Id = 6, Nome = "Poupança", Descricao = "Conta poupança", SaldoInicial = 0, Ativa = true }
+                new Conta { Id = 6, Nome = "Poupança", Descricao = "Conta poupança", SaldoInicial = 0, Ativa = true, ClassePatrimonial = Models.Enums.ClassePatrimonialConta.RendaFixaReserva }
             );
 
             base.OnModelCreating(modelBuilder);
