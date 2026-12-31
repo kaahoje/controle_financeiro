@@ -109,7 +109,7 @@ namespace GestorContas.Web.Services.Mei
 
             var todosFaturamentosMei = await _context.Prefeituras.AsNoTracking()
                 .Include(p => p.Cliente)
-                .Where(p => !p.Entrada && p.Cliente != null && p.Cliente.ContabilizarNoMei)
+                .Where(p => !p.Entrada && p.ConsiderarNoFaturamentoMei && p.Cliente != null && p.Cliente.ContabilizarNoMei)
                 .ToListAsync();
 
             var faturamentosMeiDoAno = todosFaturamentosMei
@@ -696,7 +696,7 @@ namespace GestorContas.Web.Services.Mei
 
             var regsMei = await _context.Prefeituras.AsNoTracking()
                 .Include(p => p.Cliente)
-                .Where(p => !p.Entrada && p.Cliente != null && p.Cliente.ContabilizarNoMei)
+                .Where(p => !p.Entrada && p.ConsiderarNoFaturamentoMei && p.Cliente != null && p.Cliente.ContabilizarNoMei)
                 .ToListAsync();
 
             var recebimentosMei = regsMei
@@ -811,7 +811,7 @@ namespace GestorContas.Web.Services.Mei
             new(@"\b(\d{2})[/\-](\d{2})[/\-](20\d{2})\b", System.Text.RegularExpressions.RegexOptions.Compiled);
 
         public static bool EhFaturamentoMeiCliente(Prefeitura p) =>
-            !p.Entrada && p.Cliente != null && p.Cliente.ContabilizarNoMei;
+            !p.Entrada && p.ConsiderarNoFaturamentoMei && p.Cliente != null && p.Cliente.ContabilizarNoMei;
 
         public static DateTime? ObterDataCompetenciaMei(Prefeitura p)
         {
@@ -893,7 +893,7 @@ namespace GestorContas.Web.Services.Mei
 
             var todosMei = await _context.Prefeituras.AsNoTracking()
                 .Include(p => p.Cliente)
-                .Where(p => !p.Entrada && p.Cliente != null && p.Cliente.ContabilizarNoMei)
+                .Where(p => !p.Entrada && p.ConsiderarNoFaturamentoMei && p.Cliente != null && p.Cliente.ContabilizarNoMei)
                 .ToListAsync();
 
             var prefeituras = todosMei
@@ -950,7 +950,7 @@ namespace GestorContas.Web.Services.Mei
             var config = await ObterConfiguracaoAsync();
             var todosMei = await _context.Prefeituras.AsNoTracking()
                 .Include(p => p.Cliente)
-                .Where(p => !p.Entrada && p.Cliente != null && p.Cliente.ContabilizarNoMei)
+                .Where(p => !p.Entrada && p.ConsiderarNoFaturamentoMei && p.Cliente != null && p.Cliente.ContabilizarNoMei)
                 .ToListAsync();
             var prefeituras = todosMei
                 .Where(p => ObterDataCompetenciaMei(p)?.Year == ano)

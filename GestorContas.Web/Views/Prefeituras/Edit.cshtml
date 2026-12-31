@@ -64,6 +64,15 @@
                     </div>
                     <div class="form-text">Data real em que o pagamento/repasse entrou na conta (usada no fechamento mensal e Anexo X).</div>
                 </div>
+                <div class="col-12" id="wrap_modal_pref_compor_mei">
+                    <div class="form-check form-switch mt-1">
+                        <input class="form-check-input" type="checkbox" asp-for="ConsiderarNoFaturamentoMei" id="modal_pref_compor_mei">
+                        <label class="form-check-label fw-bold" for="modal_pref_compor_mei">
+                            Compõe Faturamento MEI / Exige NFS-e?
+                            <small class="text-muted fw-normal d-block">(Desmarque quando for ajuste/encontro de contas — entra no saldo do cliente, mas não soma no MEI nem gera alerta de nota fiscal)</small>
+                        </label>
+                    </div>
+                </div>
                 <div class="col-12" id="wrap_modal_pref_recebido">
                     <div class="form-check form-switch mt-1">
                         <input class="form-check-input" type="checkbox" asp-for="RecebidoEfetivamente" id="modal_pref_recebido">
@@ -107,6 +116,7 @@
                 function atualizarCamposTipoPrefeitura() {
                     var ehRecebimento = $('#modal_pref_tipo').is(':checked');
                     $('#wrap_modal_pref_data_recebimento').toggleClass('d-none', ehRecebimento);
+                    $('#wrap_modal_pref_compor_mei').toggleClass('d-none', ehRecebimento);
                     $('#wrap_modal_pref_recebido').toggleClass('d-none', !ehRecebimento);
                 }
                 $('#modal_pref_tipo').off('change.prefTipo').on('change.prefTipo', atualizarCamposTipoPrefeitura);
@@ -182,6 +192,15 @@ else
                                     </div>
                                     <div class="form-text">Data real em que o pagamento/repasse entrou na conta (usada no fechamento mensal e Anexo X).</div>
                                 </div>
+                                <div class="col-12" id="wrap_pref_compor_mei_edit">
+                                    <div class="form-check form-switch mt-1">
+                                        <input class="form-check-input" type="checkbox" asp-for="ConsiderarNoFaturamentoMei" id="pref_compor_mei_edit">
+                                        <label class="form-check-label fw-bold" for="pref_compor_mei_edit">
+                                            Compõe Faturamento MEI / Exige NFS-e?
+                                            <small class="text-muted fw-normal d-block">(Desmarque quando for ajuste/encontro de contas — entra no saldo do cliente, mas não soma no MEI nem gera alerta de nota fiscal)</small>
+                                        </label>
+                                    </div>
+                                </div>
                                 <div class="col-12" id="wrap_pref_recebido_edit">
                                     <div class="form-check form-switch mt-1">
                                         <input class="form-check-input" type="checkbox" asp-for="RecebidoEfetivamente">
@@ -220,10 +239,12 @@ else
                             document.addEventListener('DOMContentLoaded', function () {
                                 var chk = document.getElementById('pref_tipo_edit');
                                 var wrapData = document.getElementById('wrap_pref_data_recebimento_edit');
+                                var wrapMei = document.getElementById('wrap_pref_compor_mei_edit');
                                 var wrapRec = document.getElementById('wrap_pref_recebido_edit');
                                 function toggle() {
                                     if (!chk) return;
                                     wrapData.classList.toggle('d-none', chk.checked);
+                                    if (wrapMei) wrapMei.classList.toggle('d-none', chk.checked);
                                     wrapRec.classList.toggle('d-none', !chk.checked);
                                 }
                                 if (chk) { chk.addEventListener('change', toggle); toggle(); }

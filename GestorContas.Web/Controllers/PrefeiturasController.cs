@@ -210,22 +210,23 @@ namespace GestorContas.Web.Controllers
         public async Task<IActionResult> Create()
         {
             ViewBag.Clientes = await _context.Clientes.AsNoTracking().Where(c => c.Ativo).OrderBy(c => c.Nome).ToListAsync();
+            var model = new Prefeitura { ConsiderarNoFaturamentoMei = true };
             if (IsAjaxRequest)
-                return PartialView();
+                return PartialView(model);
 
-            return View();
+            return View(model);
         }
 
         // POST: Prefeituras/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente,DataRecebimentoEfetivo,ClienteId")] Prefeitura prefeitura, IFormFile? arquivoNotaFiscal)
+        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,ConsiderarNoFaturamentoMei,RecebidoEfetivamente,DataRecebimentoEfetivo,ClienteId")] Prefeitura prefeitura, IFormFile? arquivoNotaFiscal)
         {
             prefeitura.Data = DateTime.Now; // Data de auditoria: data do cadastro
             var clienteContabilizaMei = !prefeitura.Entrada && prefeitura.ClienteId.HasValue
                 && await _context.Clientes.AsNoTracking()
                     .AnyAsync(c => c.Id == prefeitura.ClienteId.Value && c.ContabilizarNoMei);
-            prefeitura.ConsiderarNoFaturamentoMei = clienteContabilizaMei;
+            prefeitura.ConsiderarNoFaturamentoMei = clienteContabilizaMei && prefeitura.ConsiderarNoFaturamentoMei;
             prefeitura.RecebidoEfetivamente = prefeitura.Entrada && prefeitura.RecebidoEfetivamente;
             if (prefeitura.Entrada)
             {
@@ -277,7 +278,7 @@ namespace GestorContas.Web.Controllers
         // POST: Prefeituras/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,RecebidoEfetivamente,DataRecebimentoEfetivo,ClienteId")] Prefeitura prefeitura, IFormFile? arquivoNotaFiscal)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Entrada,VencimentoDaParcela,ConsiderarNoFaturamentoMei,RecebidoEfetivamente,DataRecebimentoEfetivo,ClienteId")] Prefeitura prefeitura, IFormFile? arquivoNotaFiscal)
         {
             if (id != prefeitura.Id) return NotFound();
 
@@ -289,10 +290,14 @@ namespace GestorContas.Web.Controllers
                     var original = await _context.Prefeituras.AsNoTracking()
                         .FirstOrDefaultAsync(p => p.Id == id);
 
+                    var clienteContabilizaMei = !prefeitura.Entrada && prefeitura.ClienteId.HasValue
+                        && await _context.Clientes.AsNoTracking()
+                            .AnyAsync(c => c.Id == prefeitura.ClienteId.Value && c.ContabilizarNoMei);
+                    prefeitura.ConsiderarNoFaturamentoMei = clienteContabilizaMei && prefeitura.ConsiderarNoFaturamentoMei;
+
                     if (original != null)
                     {
                         prefeitura.Data = original.Data;
-                        prefeitura.ConsiderarNoFaturamentoMei = original.ConsiderarNoFaturamentoMei;
                         prefeitura.NotaFiscalEmitida = original.NotaFiscalEmitida;
                         prefeitura.NumeroNotaFiscal = original.NumeroNotaFiscal;
                         prefeitura.DataEmissaoNota = original.DataEmissaoNota;
@@ -383,7 +388,7 @@ namespace GestorContas.Web.Controllers
                 Valor = original.Valor,
                 Entrada = original.Entrada,
                 ClienteId = original.ClienteId,
-                ConsiderarNoFaturamentoMei = original.Entrada && original.ConsiderarNoFaturamentoMei,
+                ConsiderarNoFaturamentoMei = !original.Entrada && original.ConsiderarNoFaturamentoMei,
                 NotaFiscalEmitida = false,
                 NumeroNotaFiscal = null,
                 DataEmissaoNota = null,
@@ -433,7 +438,7 @@ namespace GestorContas.Web.Controllers
         {
             var registros = await _context.Prefeituras.AsNoTracking()
                 .Include(p => p.Cliente)
-                .Where(p => !p.Entrada && ((p.Cliente != null && p.Cliente.ContabilizarNoMei) || !string.IsNullOrWhiteSpace(p.ArquivoNotaFiscal)))
+                .Where(p => !p.Entrada && ((p.ConsiderarNoFaturamentoMei && p.Cliente != null && p.Cliente.ContabilizarNoMei) || !string.IsNullOrWhiteSpace(p.ArquivoNotaFiscal)))
                 .ToListAsync();
 
             var itens = registros
