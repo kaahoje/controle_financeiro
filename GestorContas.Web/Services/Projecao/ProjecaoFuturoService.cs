@@ -170,8 +170,12 @@ namespace GestorContas.Web.Services.Projecao
                 _ => despesaMedia6M
             };
 
+            decimal fatorPisoHistorico = rendaAparada6M > 0
+                ? Math.Clamp(pisoSeguro6M / rendaAparada6M, 0.75m, 0.95m)
+                : 0.88m;
+
             decimal rendaConservadora = config.EstrategiaRenda == EstrategiaProjecaoRenda.Manual
-                ? Math.Round(rendaBase * 0.85m, 2)
+                ? Math.Round(rendaBase * fatorPisoHistorico, 2)
                 : Math.Min(pisoSeguro6M, Math.Round(rendaBase * 0.95m, 2));
 
             decimal rendaOtimista = Math.Round(rendaBase * config.FatorCenarioOtimistaRenda, 2);

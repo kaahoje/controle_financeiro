@@ -33,6 +33,23 @@ namespace GestorContas.Web.Controllers
             model.RendaManualBase = ParseDecimalNullableForm(nameof(model.RendaManualBase), permitirPontoMilhar: true);
             model.DespesaManualBase = ParseDecimalNullableForm(nameof(model.DespesaManualBase), permitirPontoMilhar: true);
 
+            var rendaRef = ParseDecimalNullableForm("RendaCarregadaRef", permitirPontoMilhar: true);
+            var despesaRef = ParseDecimalNullableForm("DespesaCarregadaRef", permitirPontoMilhar: true);
+
+            if (model.EstrategiaRenda != EstrategiaProjecaoRenda.Manual &&
+                model.RendaManualBase.HasValue && rendaRef.HasValue &&
+                Math.Abs(model.RendaManualBase.Value - rendaRef.Value) >= 0.01m)
+            {
+                model.EstrategiaRenda = EstrategiaProjecaoRenda.Manual;
+            }
+
+            if (model.EstrategiaDespesa != EstrategiaProjecaoDespesa.Manual &&
+                model.DespesaManualBase.HasValue && despesaRef.HasValue &&
+                Math.Abs(model.DespesaManualBase.Value - despesaRef.Value) >= 0.01m)
+            {
+                model.EstrategiaDespesa = EstrategiaProjecaoDespesa.Manual;
+            }
+
             await _projecaoService.SalvarConfiguracaoAsync(model);
             TempData["Sucesso"] = "Parâmetros de renda variável e horizonte atualizados.";
             return RedirectToAction(nameof(Index));

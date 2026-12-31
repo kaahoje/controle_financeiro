@@ -172,6 +172,10 @@
                 <div>
                     <h2 class="h5 fw-bold mb-1">
                         <i class="bi bi-sliders2 text-primary me-2"></i>Estratégia para Renda Variável &amp; Premissas
+                        @if (cfg.EstrategiaRenda == EstrategiaProjecaoRenda.Manual || cfg.EstrategiaDespesa == EstrategiaProjecaoDespesa.Manual)
+                        {
+                            <span class="badge bg-warning-subtle text-warning-emphasis ms-2" style="font-size: 0.72rem;">Simulação Personalizada Ativa</span>
+                        }
                     </h2>
                     <p class="text-muted small mb-0">
                         Para renda variável, recomendamos a <strong>Média Aparada 6M (Anti-Outlier)</strong> como cenário base e o <strong>Piso Seguro (μ - 0,5σ)</strong> para testar prestações fixas como financiamento imobiliário.
@@ -184,6 +188,8 @@
 
             <form asp-action="SalvarConfiguracao" method="post" id="formConfigProjecao">
                 @Html.AntiForgeryToken()
+                <input type="hidden" name="RendaCarregadaRef" id="rendaCarregadaRef" value="@Model.RendaBaseAplicada.ToString("0.00", ptBr)" />
+                <input type="hidden" name="DespesaCarregadaRef" id="despesaCarregadaRef" value="@Model.DespesaBaseAplicada.ToString("0.00", ptBr)" />
 
                 <div class="row row-cols-1 row-cols-md-3 row-cols-xl-5 g-2 mb-3">
                     @foreach (var est in Model.EstimadoresRenda)
@@ -212,63 +218,76 @@
                     }
                 </div>
 
-                <div class="row g-3 align-items-end">
-                    <div class="col-sm-6 col-md-3 col-lg-2">
-                        <label class="form-label small fw-semibold">Estratégia de Renda</label>
-                        <select name="EstrategiaRenda" id="selectEstrategiaRenda" class="form-select form-select-sm" onchange="toggleManualInputs()">
-                            <option value="1" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.MedianaAparada6Meses)">Média Aparada 6M</option>
-                            <option value="2" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.ConservadoraDescontoVolatilidade)">Piso Seguro (μ - 0,5σ)</option>
-                            <option value="3" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.MediaPonderadaRecente6Meses)">WMA 6M (Recente)</option>
-                            <option value="4" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.MediaCiclo12Meses)">Média Ciclo 12M</option>
-                            <option value="6" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.UltimoMesRealizado)">Último Mês (@Model.UltimoMesCompetenciaLabel)</option>
-                            <option value="5" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.Manual)">Manual</option>
+                <div class="row g-3 mb-2 align-items-end">
+                    <div class="col-sm-6 col-lg-3">
+                        <label class="form-label small fw-semibold">Origem da Receita</label>
+                        <select name="EstrategiaRenda" id="selectEstrategiaRenda" class="form-select form-select-sm" onchange="aoTrocarOrigemRenda()">
+                            <option value="1" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.MedianaAparada6Meses)">Média Aparada 6M (@Model.RendaMedianaAparada6M.ToString("C0", ptBr))</option>
+                            <option value="2" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.ConservadoraDescontoVolatilidade)">Piso Seguro (@Model.RendaPisoSeguro6M.ToString("C0", ptBr))</option>
+                            <option value="3" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.MediaPonderadaRecente6Meses)">WMA 6M (@Model.RendaWma6M.ToString("C0", ptBr))</option>
+                            <option value="4" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.MediaCiclo12Meses)">Média Ciclo 12M (@Model.RendaMedia12M.ToString("C0", ptBr))</option>
+                            <option value="6" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.UltimoMesRealizado)">Último Mês (@Model.RendaUltimoMes.ToString("C0", ptBr))</option>
+                            <option value="5" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.Manual)">Simulação Personalizada</option>
                         </select>
                     </div>
-                    <div class="col-sm-6 col-md-3 col-lg-2" id="wrapRendaManual" style="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.Manual ? "" : "display:none;")">
-                        <label class="form-label small fw-semibold">Renda Manual (R$)</label>
-                        <input type="text" inputmode="decimal" name="RendaManualBase" class="form-control form-control-sm"
-                               value="@((cfg.RendaManualBase ?? Model.RendaMedianaAparada6M).ToString("0.00", ptBr))" />
+                    <div class="col-sm-6 col-lg-3">
+                        <label class="form-label small fw-semibold">Receita Mensal Simulada (R$)</label>
+                        <input type="text" inputmode="decimal" name="RendaManualBase" id="inputRendaSimulada"
+                               class="form-control form-control-sm fw-semibold text-primary"
+                               value="@Model.RendaBaseAplicada.ToString("0.00", ptBr)"
+                               oninput="aoEditarRendaManual()" />
                     </div>
-                    <div class="col-sm-6 col-md-3 col-lg-2">
-                        <label class="form-label small fw-semibold">Base de Despesa</label>
-                        <select name="EstrategiaDespesa" id="selectEstrategiaDespesa" class="form-select form-select-sm" onchange="toggleManualInputs()">
+                    <div class="col-sm-6 col-lg-3">
+                        <label class="form-label small fw-semibold">Origem da Despesa</label>
+                        <select name="EstrategiaDespesa" id="selectEstrategiaDespesa" class="form-select form-select-sm" onchange="aoTrocarOrigemDespesa()">
                             <option value="1" selected="@(cfg.EstrategiaDespesa == EstrategiaProjecaoDespesa.Media6Meses)">Média 6M (@Model.DespesaMedia6M.ToString("C0", ptBr))</option>
                             <option value="2" selected="@(cfg.EstrategiaDespesa == EstrategiaProjecaoDespesa.Media12Meses)">Média 12M (@Model.DespesaMedia12M.ToString("C0", ptBr))</option>
                             <option value="3" selected="@(cfg.EstrategiaDespesa == EstrategiaProjecaoDespesa.Percentil75_6Meses)">Percentil 75 (@Model.DespesaPercentil75_6M.ToString("C0", ptBr))</option>
                             <option value="5" selected="@(cfg.EstrategiaDespesa == EstrategiaProjecaoDespesa.UltimoMesRealizado)">Último Mês (@Model.DespesaUltimoMes.ToString("C0", ptBr))</option>
-                            <option value="4" selected="@(cfg.EstrategiaDespesa == EstrategiaProjecaoDespesa.Manual)">Manual</option>
+                            <option value="4" selected="@(cfg.EstrategiaDespesa == EstrategiaProjecaoDespesa.Manual)">Simulação Personalizada</option>
                         </select>
                     </div>
-                    <div class="col-sm-6 col-md-3 col-lg-2" id="wrapDespesaManual" style="@(cfg.EstrategiaDespesa == EstrategiaProjecaoDespesa.Manual ? "" : "display:none;")">
-                        <label class="form-label small fw-semibold">Despesa Manual (R$)</label>
-                        <input type="text" inputmode="decimal" name="DespesaManualBase" class="form-control form-control-sm"
-                               value="@((cfg.DespesaManualBase ?? Model.DespesaMedia6M).ToString("0.00", ptBr))" />
+                    <div class="col-sm-6 col-lg-3">
+                        <label class="form-label small fw-semibold">Despesa Mensal Simulada (R$)</label>
+                        <input type="text" inputmode="decimal" name="DespesaManualBase" id="inputDespesaSimulada"
+                               class="form-control form-control-sm fw-semibold text-danger"
+                               value="@Model.DespesaBaseAplicada.ToString("0.00", ptBr)"
+                               oninput="aoEditarDespesaManual()" />
                     </div>
-                    <div class="col-sm-4 col-md-2 col-lg-2">
+                </div>
+
+                <div class="row g-3 align-items-end">
+                    <div class="col-6 col-md-2">
                         <label class="form-label small fw-semibold">Horizonte (Meses)</label>
                         <input type="number" min="6" max="360" name="HorizonteMeses" class="form-control form-control-sm" value="@cfg.HorizonteMeses" />
                     </div>
-                    <div class="col-sm-4 col-md-2 col-lg-2">
+                    <div class="col-6 col-md-2">
                         <label class="form-label small fw-semibold">Juros Reais (% a.m.)</label>
                         <input type="text" inputmode="decimal" name="TaxaRendimentoMensalReal" class="form-control form-control-sm"
                                value="@cfg.TaxaRendimentoMensalReal.ToString("0.00", ptBr)" />
                     </div>
-                    <div class="col-sm-4 col-md-2 col-lg-2">
+                    <div class="col-6 col-md-2">
                         <label class="form-label small fw-semibold">Fator Otimista</label>
                         <input type="text" inputmode="decimal" name="FatorCenarioOtimistaRenda" class="form-control form-control-sm"
                                value="@cfg.FatorCenarioOtimistaRenda.ToString("0.00", ptBr)" />
                     </div>
-                    <div class="col-sm-4 col-md-2 col-lg-2">
+                    <div class="col-6 col-md-2">
                         <label class="form-label small fw-semibold">Reserva Ideal (Meses)</label>
                         <input type="number" min="1" max="36" name="ReservaMinimaSegurancaMeses" class="form-control form-control-sm"
                                value="@cfg.ReservaMinimaSegurancaMeses" />
                     </div>
-                    <div class="col-12 col-lg-auto ms-lg-auto d-flex align-items-center gap-3">
+                    <div class="col-12 col-md-4 d-flex flex-wrap justify-content-md-end align-items-center gap-2">
+                        <span id="previewSaldoSimulado" class="badge @(Model.CapacidadePoupancaMensalBase >= 0 ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger") cf-num">
+                            Saldo Base: @Model.CapacidadePoupancaMensalBase.ToString("C2", ptBr)/mês
+                        </span>
                         <div class="form-check form-switch mb-0">
                             <input class="form-check-input" type="checkbox" name="IncluirPassivosIsoladosNaMeta" value="true"
                                    id="chkPassivosIsolados" checked="@cfg.IncluirPassivosIsoladosNaMeta" />
                             <label class="form-check-label small" for="chkPassivosIsolados">Incluir passivos isolados</label>
                         </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2" onclick="restaurarPadraoCalculado()" title="Voltar para Média Aparada 6M e Despesa Média 6M">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>Restaurar Calculado
+                        </button>
                         <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
                             <i class="bi bi-arrow-repeat me-1"></i> Recalcular Cenários
                         </button>
@@ -283,7 +302,7 @@
         <div class="card-body p-4">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <div>
-                    <h2 class="h5 fw-bold mb-0">Trajetória Patrimonial Projetada (3 Cenários)</h2>
+                    <h2 class="h5 fw-bold mb-0">Trajetória Patrimonial Projetada (4 Cenários)</h2>
                     <span class="text-muted small">Considera juros compostos reais, receitas/despesas futuras e desembolsos/economias pós-conquista dos objetivos ativos.</span>
                 </div>
                 <div class="d-flex flex-wrap gap-3 small">
@@ -768,28 +787,106 @@
             }
         })();
 
+        const MAPA_RENDA = {
+            '1': '@Model.RendaMedianaAparada6M.ToString("0.00", ptBr)',
+            '2': '@Model.RendaPisoSeguro6M.ToString("0.00", ptBr)',
+            '3': '@Model.RendaWma6M.ToString("0.00", ptBr)',
+            '4': '@Model.RendaMedia12M.ToString("0.00", ptBr)',
+            '6': '@Model.RendaUltimoMes.ToString("0.00", ptBr)'
+        };
+
+        const MAPA_DESPESA = {
+            '1': '@Model.DespesaMedia6M.ToString("0.00", ptBr)',
+            '2': '@Model.DespesaMedia12M.ToString("0.00", ptBr)',
+            '3': '@Model.DespesaPercentil75_6M.ToString("0.00", ptBr)',
+            '5': '@Model.DespesaUltimoMes.ToString("0.00", ptBr)'
+        };
+
         function formatPtBrDecimal(v) {
             return (Number(v) || 0).toFixed(2).replace('.', ',');
+        }
+
+        function parsePtBrDecimal(str) {
+            let s = String(str || '').replace(/[R$\s%]/g, '').trim();
+            if (!s) return 0;
+            if (s.includes(',') && s.includes('.')) {
+                s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+            } else if (s.includes(',')) {
+                s = s.replace(',', '.');
+            }
+            const n = parseFloat(s);
+            return isNaN(n) ? 0 : n;
+        }
+
+        function atualizarPreviewSaldo() {
+            const renda = parsePtBrDecimal(document.getElementById('inputRendaSimulada').value);
+            const desp = parsePtBrDecimal(document.getElementById('inputDespesaSimulada').value);
+            const saldo = renda - desp;
+            const badge = document.getElementById('previewSaldoSimulado');
+            if (!badge) return;
+            const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+            badge.textContent = `Saldo Base: ${brl.format(saldo)}/mês`;
+            badge.className = `badge cf-num ${saldo >= 0 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}`;
+        }
+
+        function aoTrocarOrigemRenda() {
+            const val = document.getElementById('selectEstrategiaRenda').value;
+            if (MAPA_RENDA[val] !== undefined) {
+                document.getElementById('inputRendaSimulada').value = MAPA_RENDA[val];
+                document.getElementById('rendaCarregadaRef').value = MAPA_RENDA[val];
+            }
+            atualizarPreviewSaldo();
+        }
+
+        function aoTrocarOrigemDespesa() {
+            const val = document.getElementById('selectEstrategiaDespesa').value;
+            if (MAPA_DESPESA[val] !== undefined) {
+                document.getElementById('inputDespesaSimulada').value = MAPA_DESPESA[val];
+                document.getElementById('despesaCarregadaRef').value = MAPA_DESPESA[val];
+            }
+            atualizarPreviewSaldo();
+        }
+
+        function aoEditarRendaManual() {
+            document.getElementById('selectEstrategiaRenda').value = '5';
+            document.querySelectorAll('.estimador-card').forEach(c => c.classList.remove('ativo'));
+            atualizarPreviewSaldo();
+        }
+
+        function aoEditarDespesaManual() {
+            document.getElementById('selectEstrategiaDespesa').value = '4';
+            atualizarPreviewSaldo();
         }
 
         function selecionarEstrategiaRenda(valor) {
             const selRenda = document.getElementById('selectEstrategiaRenda');
             const selDesp = document.getElementById('selectEstrategiaDespesa');
-            selRenda.value = String(valor);
+            const strVal = String(valor);
+            selRenda.value = strVal;
+            if (MAPA_RENDA[strVal] !== undefined) {
+                document.getElementById('inputRendaSimulada').value = MAPA_RENDA[strVal];
+                document.getElementById('rendaCarregadaRef').value = MAPA_RENDA[strVal];
+            }
             if (valor === 6) {
                 selDesp.value = '5';
+                document.getElementById('inputDespesaSimulada').value = MAPA_DESPESA['5'];
+                document.getElementById('despesaCarregadaRef').value = MAPA_DESPESA['5'];
             } else if (selDesp.value === '5') {
                 selDesp.value = '1';
+                document.getElementById('inputDespesaSimulada').value = MAPA_DESPESA['1'];
+                document.getElementById('despesaCarregadaRef').value = MAPA_DESPESA['1'];
             }
-            toggleManualInputs();
             document.getElementById('formConfigProjecao').submit();
         }
 
-        function toggleManualInputs() {
-            const r = document.getElementById('selectEstrategiaRenda').value;
-            const d = document.getElementById('selectEstrategiaDespesa').value;
-            document.getElementById('wrapRendaManual').style.display = r === '5' ? '' : 'none';
-            document.getElementById('wrapDespesaManual').style.display = d === '4' ? '' : 'none';
+        function restaurarPadraoCalculado() {
+            document.getElementById('selectEstrategiaRenda').value = '1';
+            document.getElementById('selectEstrategiaDespesa').value = '1';
+            document.getElementById('inputRendaSimulada').value = MAPA_RENDA['1'];
+            document.getElementById('rendaCarregadaRef').value = MAPA_RENDA['1'];
+            document.getElementById('inputDespesaSimulada').value = MAPA_DESPESA['1'];
+            document.getElementById('despesaCarregadaRef').value = MAPA_DESPESA['1'];
+            document.getElementById('formConfigProjecao').submit();
         }
 
         function atualizarCamposModal() {
