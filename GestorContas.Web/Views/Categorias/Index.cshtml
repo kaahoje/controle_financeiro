@@ -89,6 +89,12 @@
                                                     Reembolso / Terceiros (Neutro)
                                                 </span>
                                             }
+                                            else if (item.TipoFluxo == GestorContas.Web.Models.Enums.TipoFluxoCategoria.EmprestimoOuAmortizacao)
+                                            {
+                                                <span class="badge bg-warning text-dark" title="Isolado em apuração separada fora do patrimônio e despesas operacionais">
+                                                    Empréstimo / Amortização (Isolado)
+                                                </span>
+                                            }
                                             else if (item.NaturezaOrcamentaria == GestorContas.Web.Models.Enums.NaturezaOrcamentariaCategoria.Essencial)
                                             {
                                                 <span class="badge bg-primary" title="Regra 50/30/20: Necessidades e custos estruturais">

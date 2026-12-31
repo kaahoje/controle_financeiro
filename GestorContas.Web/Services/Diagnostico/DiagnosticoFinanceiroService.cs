@@ -196,6 +196,7 @@ namespace GestorContas.Web.Services.Diagnostico
             foreach (var l in todosLancamentos)
             {
                 if (l.EhReembolsoTerceiros) continue;
+                if (l.Categoria?.TipoFluxo == TipoFluxoCategoria.EmprestimoOuAmortizacao) continue;
                 if (l.Tipo == TipoLancamento.Entrada && l.Categoria?.TipoFluxo == TipoFluxoCategoria.DespesaOperacional) continue;
 
                 var descUpper = (l.Descricao + " " + (l.DescricaoNoExtrato ?? "")).ToUpperInvariant();

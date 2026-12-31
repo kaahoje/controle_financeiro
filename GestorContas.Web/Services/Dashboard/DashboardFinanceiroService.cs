@@ -138,7 +138,12 @@ namespace GestorContas.Web.Services.Dashboard
             var ativosTotais = ativosLiquidez + ativosRendaFixa + ativosRendaVariavel;
             var passivosTotais = contasProprias.Where(c => c.Saldo < 0).Sum(c => Math.Abs(c.Saldo));
             var patrimonioLiquidoFimMes = ativosTotais - passivosTotais;
-            var custodiaTerceiros = saldosContasFimMes.Where(c => !c.ConsiderarNoDiagnostico).Sum(c => c.Saldo);
+            static bool EhContaEmprestimoIsolada(ContaSaldoViewModel c) =>
+                !c.ConsiderarNoDiagnostico && c.ClassePatrimonialTipo == ClassePatrimonialConta.PassivoCredito;
+
+            var custodiaTerceiros = saldosContasFimMes
+                .Where(c => !c.ConsiderarNoDiagnostico && !EhContaEmprestimoIsolada(c))
+                .Sum(c => c.Saldo);
 
             foreach (var c in saldosContasFimMes)
             {
@@ -149,6 +154,7 @@ namespace GestorContas.Web.Services.Dashboard
             }
 
             dashboard.Contas = saldosContasFimMes
+                .Where(c => !EhContaEmprestimoIsolada(c) && (c.ConsiderarNoDiagnostico || c.Saldo != 0m))
                 .OrderByDescending(c => c.ConsiderarNoDiagnostico)
                 .ThenByDescending(c => Math.Abs(c.Saldo))
                 .ToList();
@@ -185,22 +191,26 @@ namespace GestorContas.Web.Services.Dashboard
             bool EhTransferencia(Lancamento l) =>
                 ObterCategoria(l)?.ParaTransferencia == true;
 
-            bool EhFluxoNeutroTerceiros(Lancamento l) =>
+            bool EhFluxoEmprestimoIsolado(Lancamento l) =>
                 !EhTransferencia(l) &&
+                ObterCategoria(l)?.TipoFluxo == TipoFluxoCategoria.EmprestimoOuAmortizacao;
+
+            bool EhFluxoNeutroTerceiros(Lancamento l) =>
+                !EhTransferencia(l) && !EhFluxoEmprestimoIsolado(l) &&
                 (l.EhReembolsoTerceiros || ObterCategoria(l)?.TipoFluxo == TipoFluxoCategoria.ReembolsoOuRepasseTerceiros);
 
             bool EhReceitaPropria(Lancamento l) =>
-                !EhTransferencia(l) && !EhFluxoNeutroTerceiros(l) &&
+                !EhTransferencia(l) && !EhFluxoEmprestimoIsolado(l) && !EhFluxoNeutroTerceiros(l) &&
                 l.Tipo == TipoLancamento.Entrada &&
                 ObterCategoria(l)?.TipoFluxo == TipoFluxoCategoria.ReceitaOperacional;
 
             bool EhEstornoDespesa(Lancamento l) =>
-                !EhTransferencia(l) && !EhFluxoNeutroTerceiros(l) &&
+                !EhTransferencia(l) && !EhFluxoEmprestimoIsolado(l) && !EhFluxoNeutroTerceiros(l) &&
                 l.Tipo == TipoLancamento.Entrada &&
                 (ObterCategoria(l)?.TipoFluxo ?? TipoFluxoCategoria.DespesaOperacional) == TipoFluxoCategoria.DespesaOperacional;
 
             bool EhDespesaBrutaPropria(Lancamento l) =>
-                !EhTransferencia(l) && !EhFluxoNeutroTerceiros(l) &&
+                !EhTransferencia(l) && !EhFluxoEmprestimoIsolado(l) && !EhFluxoNeutroTerceiros(l) &&
                 l.Tipo == TipoLancamento.Saida;
 
             (decimal EntradasProprias,
@@ -208,6 +218,7 @@ namespace GestorContas.Web.Services.Dashboard
              decimal SaidasCustoVidaPf,
              decimal SaidasOperacionaisPj,
              decimal SaidasRepassesTerceiros,
+             decimal FluxoEmprestimos,
              decimal EstornosAbatidos,
              decimal ReembolsosLiquidos,
              List<(int CategoriaId, string Nome, decimal Liquido, decimal Bruto, decimal Abatimento, int QuantidadeSaidas)> CategoriasLiquidas)
@@ -254,6 +265,9 @@ namespace GestorContas.Web.Services.Dashboard
                 var saiRepassesTerceiros = movs
                     .Where(l => EhFluxoNeutroTerceiros(l) && l.Tipo == TipoLancamento.Saida)
                     .Sum(l => l.Valor);
+                var fluxoEmprestimos = movs
+                    .Where(EhFluxoEmprestimoIsolado)
+                    .Sum(l => l.Tipo == TipoLancamento.Entrada ? l.Valor : -l.Valor);
 
                 var estAbatidos = catGrupos.Sum(c => c.Abatimento);
                 var reembLiquidos = movs
@@ -265,7 +279,7 @@ namespace GestorContas.Web.Services.Dashboard
                     .Select(c => (c.CategoriaId, c.Nome, c.Liquido, c.Bruto, c.Abatimento, c.QuantidadeSaidas))
                     .ToList();
 
-                return (entProprias, saiLiquidas, saiCustoVidaPf, saiOperacionaisPj, saiRepassesTerceiros, estAbatidos, reembLiquidos, lista);
+                return (entProprias, saiLiquidas, saiCustoVidaPf, saiOperacionaisPj, saiRepassesTerceiros, fluxoEmprestimos, estAbatidos, reembLiquidos, lista);
             }
 
             var lancamentosPropriosMes = lancamentos
@@ -369,6 +383,7 @@ namespace GestorContas.Web.Services.Dashboard
                 FluxoCaixaLivre = fluxoLivreMes,
                 TotalEstornosAbatidosMes = consolidadoMes.EstornosAbatidos,
                 SaldoReembolsosTerceirosMes = consolidadoMes.ReembolsosLiquidos,
+                SaldoFluxoEmprestimosMes = consolidadoMes.FluxoEmprestimos,
                 VariacaoEntradasMoMPercentual = CalcularVariacaoPercentual(entradasMes, entradasMesAnt),
                 VariacaoSaidasMoMPercentual = CalcularVariacaoPercentual(saidasMes, saidasMesAnt),
                 TaxaPoupancaPercentual = taxaPoupanca,
@@ -601,6 +616,105 @@ namespace GestorContas.Web.Services.Dashboard
                 DasCompetenciaAVencer = dasAVencerNoMes,
                 DasPendentesAnoCount = dasPendentesAno,
                 CertidoesAlertaCount = certidoesAlerta
+            };
+
+            // 5b. Apuração Isolada — Empréstimos & Amortizações (separada do Patrimônio Principal)
+            var contasEmprestimoIsoladas = saldosContasFimMes
+                .Where(EhContaEmprestimoIsolada)
+                .ToList();
+            var contasEmprestimoIds = contasEmprestimoIsoladas
+                .Select(c => c.Id)
+                .ToHashSet();
+
+            var movsControleEmp = lancamentos
+                .Where(l => contasEmprestimoIds.Contains(l.ContaId) && l.Data <= fimMes)
+                .OrderByDescending(l => l.Data)
+                .ThenByDescending(l => l.Id)
+                .ToList();
+
+            var movsCaixaProprioEmp = lancamentos
+                .Where(l => EhLancamentoProprio(l) && EhFluxoEmprestimoIsolado(l) && l.Data <= fimMes)
+                .OrderByDescending(l => l.Data)
+                .ThenByDescending(l => l.Id)
+                .ToList();
+
+            // Pareamento 1-para-1 entre amortizações pagas no caixa próprio e baixas registradas na conta de controle
+            var entradasControleDisponiveis = movsControleEmp
+                .Where(l => l.Tipo == TipoLancamento.Entrada)
+                .ToList();
+            var entradasControlePareadas = new HashSet<int>();
+            var amortizacoesSemBaixaIds = new HashSet<int>();
+
+            foreach (var saidaCaixa in movsCaixaProprioEmp.Where(l => l.Tipo == TipoLancamento.Saida))
+            {
+                var baixa = entradasControleDisponiveis.FirstOrDefault(e =>
+                    !entradasControlePareadas.Contains(e.Id)
+                    && e.Valor == saidaCaixa.Valor
+                    && Math.Abs((saidaCaixa.Data.Date - e.Data.Date).TotalDays) <= 3);
+
+                if (baixa != null)
+                    entradasControlePareadas.Add(baixa.Id);
+                else
+                    amortizacoesSemBaixaIds.Add(saidaCaixa.Id);
+            }
+
+            var saldoInicialControleEmp = contas
+                .Where(c => contasEmprestimoIds.Contains(c.Id))
+                .Sum(c => c.SaldoInicial);
+            var totalTomadoEmp = movsControleEmp.Where(l => l.Tipo == TipoLancamento.Saida).Sum(l => l.Valor);
+            var totalBaixadoEmp = movsControleEmp.Where(l => l.Tipo == TipoLancamento.Entrada).Sum(l => l.Valor);
+            var saldoControleEmp = saldoInicialControleEmp + totalBaixadoEmp - totalTomadoEmp;
+
+            var amortSemBaixaValor = movsCaixaProprioEmp
+                .Where(l => amortizacoesSemBaixaIds.Contains(l.Id))
+                .Sum(l => l.Valor);
+            var saldoResidualEstimadoEmp = saldoControleEmp < 0m
+                ? Math.Min(0m, saldoControleEmp + amortSemBaixaValor)
+                : saldoControleEmp;
+
+            dashboard.ApuracaoEmprestimos = new ApuracaoEmprestimosIsoladaViewModel
+            {
+                PossuiDados = contasEmprestimoIds.Any() || movsCaixaProprioEmp.Any(),
+                TotalTomadoContaControle = totalTomadoEmp,
+                TotalBaixadoContaControle = totalBaixadoEmp,
+                SaldoContaControle = saldoControleEmp,
+                EntradasEmprestimoCaixaProprioAno = movsCaixaProprioEmp
+                    .Where(l => l.Data.Year == anoRef && l.Tipo == TipoLancamento.Entrada)
+                    .Sum(l => l.Valor),
+                AmortizacoesPagasCaixaProprioAno = movsCaixaProprioEmp
+                    .Where(l => l.Data.Year == anoRef && l.Tipo == TipoLancamento.Saida)
+                    .Sum(l => l.Valor),
+                AmortizacoesPagasCaixaProprioMes = movsCaixaProprioEmp
+                    .Where(l => l.Data >= inicioMes && l.Data <= fimMes && l.Tipo == TipoLancamento.Saida)
+                    .Sum(l => l.Valor),
+                AmortizacoesSemBaixaNaContaControle = amortSemBaixaValor,
+                AmortizacoesSemBaixaCount = amortizacoesSemBaixaIds.Count,
+                SaldoResidualEstimado = saldoResidualEstimadoEmp,
+                PatrimonioProprioIsolado = patrimonioLiquidoFimMes,
+                PosicaoConsolidadaContabil = patrimonioLiquidoFimMes + saldoControleEmp,
+                PosicaoConsolidadaEstimada = patrimonioLiquidoFimMes + saldoResidualEstimadoEmp,
+                ContasIsoladasEmprestimo = contasEmprestimoIsoladas,
+                MovimentosContaControle = movsControleEmp.Select(l => new MovimentoEmprestimoIsoladoViewModel
+                {
+                    Id = l.Id,
+                    Data = l.Data,
+                    Descricao = l.Descricao,
+                    ContaNome = l.Conta?.Nome ?? "Empréstimo",
+                    CategoriaNome = ObterCategoria(l)?.Nome ?? "Sem Categoria",
+                    EhEntrada = l.Tipo == TipoLancamento.Entrada,
+                    Valor = l.Valor
+                }).ToList(),
+                MovimentosCaixaProprio = movsCaixaProprioEmp.Select(l => new MovimentoEmprestimoIsoladoViewModel
+                {
+                    Id = l.Id,
+                    Data = l.Data,
+                    Descricao = l.Descricao,
+                    ContaNome = l.Conta?.Nome ?? "Conta",
+                    CategoriaNome = ObterCategoria(l)?.Nome ?? "Sem Categoria",
+                    EhEntrada = l.Tipo == TipoLancamento.Entrada,
+                    Valor = l.Valor,
+                    SemBaixaPareadaNaContaControle = amortizacoesSemBaixaIds.Contains(l.Id)
+                }).ToList()
             };
 
             // 6. Score Multicritério de Saúde Financeira (0-100) + Radar + Insights Acionáveis

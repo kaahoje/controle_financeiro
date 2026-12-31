@@ -228,7 +228,13 @@
                                             {
                                                 <span class="badge bg-warning text-dark ms-1" title="Existe outro lançamento idêntico no mesmo dia (mesmo valor, tipo e conta)"><i class="bi bi-exclamation-triangle-fill"></i> Duplicado</span>
                                             }
-                                            @if (item.EhReembolsoTerceiros || item.Categoria?.TipoFluxo == TipoFluxoCategoria.ReembolsoOuRepasseTerceiros)
+                                            @if (item.Categoria?.TipoFluxo == TipoFluxoCategoria.EmprestimoOuAmortizacao)
+                                            {
+                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1" title="Isolado na Apuração Separada de Empréstimos">
+                                                    Apuração Empréstimos
+                                                </span>
+                                            }
+                                            else if (item.EhReembolsoTerceiros || item.Categoria?.TipoFluxo == TipoFluxoCategoria.ReembolsoOuRepasseTerceiros)
                                             {
                                                 <span class="badge bg-dark-subtle text-dark border ms-1" title="Reembolso / Repasse de Terceiros (neutro na renda operacional)">
                                                     Reembolso 3º

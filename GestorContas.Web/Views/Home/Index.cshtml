@@ -210,11 +210,20 @@
                         <i class="bi bi-arrow-down-short"></i>@ef.SaidasOperacionais.ToString("C")
                     </span>
                 </div>
-                @if (ef.SaldoReembolsosTerceirosMes != 0m)
+                @if (ef.SaldoReembolsosTerceirosMes != 0m || ef.SaldoFluxoEmprestimosMes != 0m)
                 {
-                    <div class="d-flex justify-content-between align-items-center small text-muted mb-1 cf-num" style="font-size: 0.72rem;" title="Movimentações neutras de terceiros isoladas da renda operacional">
-                        <span>Reembolsos/Terceiros: <strong>@(ef.SaldoReembolsosTerceirosMes > 0 ? "+" : "")@ef.SaldoReembolsosTerceirosMes.ToString("C")</strong></span>
-                        <span>Caixa: <strong>@((ef.FluxoCaixaLivre + ef.SaldoReembolsosTerceirosMes).ToString("C"))</strong></span>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center small text-muted mb-1 cf-num gap-1" style="font-size: 0.72rem;" title="Movimentações neutras ou isoladas fora da renda e despesa operacional">
+                        <span>
+                            @if (ef.SaldoReembolsosTerceirosMes != 0m)
+                            {
+                                <span>Reembolsos: <strong>@(ef.SaldoReembolsosTerceirosMes > 0 ? "+" : "")@ef.SaldoReembolsosTerceirosMes.ToString("C")</strong></span>
+                            }
+                            @if (ef.SaldoFluxoEmprestimosMes != 0m)
+                            {
+                                <span class="@(ef.SaldoReembolsosTerceirosMes != 0m ? "ms-2" : "")">Empréstimos (isolado): <strong>@(ef.SaldoFluxoEmprestimosMes > 0 ? "+" : "")@ef.SaldoFluxoEmprestimosMes.ToString("C")</strong></span>
+                            }
+                        </span>
+                        <span>Caixa: <strong>@((ef.FluxoCaixaLivre + ef.SaldoReembolsosTerceirosMes + ef.SaldoFluxoEmprestimosMes).ToString("C"))</strong></span>
                     </div>
                 }
                 <div class="d-flex justify-content-between align-items-center pt-2 border-top small" style="font-size: 0.75rem;">
@@ -741,6 +750,173 @@
             </table>
         </div>
     </div>
+
+    @if (Model.ApuracaoEmprestimos.PossuiDados)
+    {
+        var emp = Model.ApuracaoEmprestimos;
+        <div class="cf-panel mt-4 border border-warning-subtle">
+            <div class="cf-panel-header bg-warning-subtle bg-opacity-25">
+                <div>
+                    <h2 class="cf-panel-title d-flex align-items-center gap-2">
+                        <i class="bi bi-layers-half text-warning"></i>
+                        <span>Apuração Isolada — Empréstimos &amp; Amortizações</span>
+                        <span class="cf-pill cf-badge-amber" style="font-size: 0.68rem;">Fora do Patrimônio Principal</span>
+                    </h2>
+                    <p class="cf-panel-subtitle mb-0">
+                        Visão apartada de passivos de empréstimo e pagamentos vinculados, preservando o Patrimônio Próprio e a Regra 50/30/20 livres desta rubrica.
+                    </p>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-warning text-dark fw-semibold" data-bs-toggle="modal" data-bs-target="#modalApuracaoEmprestimos">
+                    <i class="bi bi-list-ul me-1"></i>Detalhar Apuração
+                </button>
+            </div>
+            <div class="cf-panel-body">
+                <div class="row g-3">
+                    <div class="col-md-6 col-xl-3">
+                        <div class="cf-mini-stat h-100">
+                            <div class="small text-muted" style="font-size: 0.72rem;">Patrimônio Próprio (Visão Principal)</div>
+                            <div class="fw-bold cf-num fs-5 text-success mt-1">@emp.PatrimonioProprioIsolado.ToString("C")</div>
+                            <div class="small text-muted mt-1" style="font-size: 0.72rem;">100% isolado dos empréstimos</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-xl-3">
+                        <div class="cf-mini-stat h-100">
+                            <div class="small text-muted" style="font-size: 0.72rem;">Passivo na Conta de Empréstimo</div>
+                            <div class="fw-bold cf-num fs-5 text-danger mt-1">@emp.SaldoContaControle.ToString("C")</div>
+                            <div class="small text-muted cf-num mt-1" style="font-size: 0.72rem;">
+                                Tomado: @emp.TotalTomadoContaControle.ToString("C") • Baixado: @emp.TotalBaixadoContaControle.ToString("C")
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-xl-3">
+                        <div class="cf-mini-stat h-100">
+                            <div class="small text-muted" style="font-size: 0.72rem;">Amortizações Pagas no Caixa PF (@Model.AnoSelecionado)</div>
+                            <div class="fw-bold cf-num fs-5 text-dark mt-1">@emp.AmortizacoesPagasCaixaProprioAno.ToString("C")</div>
+                            <div class="small text-muted cf-num mt-1" style="font-size: 0.72rem;">
+                                No mês: @emp.AmortizacoesPagasCaixaProprioMes.ToString("C")
+                                @if (emp.AmortizacoesSemBaixaCount > 0)
+                                {
+                                    <span class="text-warning-emphasis fw-semibold d-block">
+                                        @emp.AmortizacoesSemBaixaCount pagamento(s) PF sem baixa na conta (@emp.AmortizacoesSemBaixaNaContaControle.ToString("C"))
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-xl-3">
+                        <div class="cf-mini-stat h-100">
+                            <div class="small text-muted" style="font-size: 0.72rem;">Saldo Devedor Residual Estimado</div>
+                            <div class="fw-bold cf-num fs-5 text-warning-emphasis mt-1">@emp.SaldoResidualEstimado.ToString("C")</div>
+                            <div class="small text-muted cf-num mt-1" style="font-size: 0.72rem;" title="Simulação se o passivo residual fosse somado ao Patrimônio Próprio">
+                                Consolidado est.: <strong>@emp.PosicaoConsolidadaEstimada.ToString("C")</strong> (Contábil: @emp.PosicaoConsolidadaContabil.ToString("C"))
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="modalApuracaoEmprestimos" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content border-0 shadow">
+                    <div class="modal-header bg-light">
+                        <h5 class="modal-title fw-bold">
+                            <i class="bi bi-layers-half text-warning me-2"></i>Apuração Isolada — Empréstimos &amp; Amortizações (até @Model.PeriodoFormatado)
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <h6 class="fw-bold text-dark mb-2">1. Movimentações nas Contas Bancárias PF (Categorias de Empréstimo)</h6>
+                        <div class="table-responsive mb-4">
+                            <table class="table table-sm table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr class="small text-muted text-uppercase">
+                                        <th>Data</th>
+                                        <th>Conta</th>
+                                        <th>Categoria</th>
+                                        <th>Descrição</th>
+                                        <th class="text-end">Valor</th>
+                                        <th>Status de Baixa</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var m in emp.MovimentosCaixaProprio)
+                                    {
+                                        <tr>
+                                            <td class="small cf-num">@m.Data.ToString("dd/MM/yyyy")</td>
+                                            <td class="small">@m.ContaNome</td>
+                                            <td class="small"><span class="badge bg-light text-dark border">@m.CategoriaNome</span></td>
+                                            <td>@m.Descricao</td>
+                                            <td class="text-end fw-semibold cf-num @(m.EhEntrada ? "text-success" : "text-danger")">
+                                                @(m.EhEntrada ? "+" : "-") @m.Valor.ToString("C")
+                                            </td>
+                                            <td class="small">
+                                                @if (m.SemBaixaPareadaNaContaControle)
+                                                {
+                                                    <span class="badge bg-warning text-dark">Sem baixa na conta de controle</span>
+                                                }
+                                                else if (!m.EhEntrada)
+                                                {
+                                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Baixa pareada</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">Entrada no caixa PF</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                    @if (!emp.MovimentosCaixaProprio.Any())
+                                    {
+                                        <tr><td colspan="6" class="text-center text-muted py-3">Nenhuma movimentação no caixa PF até o período.</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <h6 class="fw-bold text-dark mb-2">2. Registros na Conta de Controle de Empréstimos</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr class="small text-muted text-uppercase">
+                                        <th>Data</th>
+                                        <th>Conta</th>
+                                        <th>Categoria</th>
+                                        <th>Descrição</th>
+                                        <th class="text-end">Valor</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var m in emp.MovimentosContaControle)
+                                    {
+                                        <tr>
+                                            <td class="small cf-num">@m.Data.ToString("dd/MM/yyyy")</td>
+                                            <td class="small">@m.ContaNome</td>
+                                            <td class="small"><span class="badge bg-light text-dark border">@m.CategoriaNome</span></td>
+                                            <td>@m.Descricao</td>
+                                            <td class="text-end fw-semibold cf-num @(m.EhEntrada ? "text-success" : "text-danger")">
+                                                @(m.EhEntrada ? "+" : "-") @m.Valor.ToString("C")
+                                            </td>
+                                        </tr>
+                                    }
+                                    @if (!emp.MovimentosContaControle.Any())
+                                    {
+                                        <tr><td colspan="5" class="text-center text-muted py-3">Nenhum registro na conta de controle até o período.</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light d-flex justify-content-between">
+                        <span class="small text-muted cf-num">
+                            Passivo Contábil: <strong>@emp.SaldoContaControle.ToString("C")</strong> • Residual Estimado: <strong>@emp.SaldoResidualEstimado.ToString("C")</strong>
+                        </span>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
 <!-- Modal para Detalhes de Lançamentos -->

@@ -11,6 +11,9 @@ namespace GestorContas.Web.Models.Enums
         ReceitaOperacional = 2,
 
         [Display(Name = "Reembolso / Repasse de Terceiros (Neutro)")]
-        ReembolsoOuRepasseTerceiros = 3
+        ReembolsoOuRepasseTerceiros = 3,
+
+        [Display(Name = "Empréstimo / Amortização (Apuração Isolada)")]
+        EmprestimoOuAmortizacao = 4
     }
 }

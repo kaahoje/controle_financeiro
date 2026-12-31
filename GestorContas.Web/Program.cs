@@ -262,6 +262,16 @@ using (var scope = app.Services.CreateScope())
                 context.Database.ExecuteSqlRaw("INSERT INTO AppDataMigrations (Codigo, DataAplicacao) VALUES ('20261231_RepassesSaidaTerceiros_v1', datetime('now'));");
             }
         }
+        using (var cmdEmp = connMigr.CreateCommand())
+        {
+            cmdEmp.CommandText = "SELECT COUNT(1) FROM AppDataMigrations WHERE Codigo = '20261231_IsolarCategoriasEmprestimo_v1';";
+            var jaIsolouEmp = Convert.ToInt32(cmdEmp.ExecuteScalar()) > 0;
+            if (!jaIsolouEmp)
+            {
+                context.Database.ExecuteSqlRaw("UPDATE Categorias SET TipoFluxo = 4 WHERE Id IN (15, 22);");
+                context.Database.ExecuteSqlRaw("INSERT INTO AppDataMigrations (Codigo, DataAplicacao) VALUES ('20261231_IsolarCategoriasEmprestimo_v1', datetime('now'));");
+            }
+        }
 
         // Colunas tipadas em Contas: ClassePatrimonial (1=Liquidez, 2=RendaFixa, 3=VariavelCripto, 4=PassivoCredito) e Titularidade (1=PF, 2=PJ)
         try

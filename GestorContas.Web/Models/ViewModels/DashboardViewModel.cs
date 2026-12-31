@@ -20,6 +20,7 @@ namespace GestorContas.Web.Models.ViewModels
         public AlocacaoOrcamentariaViewModel Orcamento { get; set; } = new();
         public RiscoConcentracaoViewModel Risco { get; set; } = new();
         public GovernancaPjMeiViewModel GovernancaPj { get; set; } = new();
+        public ApuracaoEmprestimosIsoladaViewModel ApuracaoEmprestimos { get; set; } = new();
         public ScoreSaudeFinanceiraViewModel Score { get; set; } = new();
         public DashboardChartsPayloadViewModel ChartsPayload { get; set; } = new();
     }
@@ -47,6 +48,7 @@ namespace GestorContas.Web.Models.ViewModels
         public decimal FluxoCaixaLivre { get; set; }
         public decimal TotalEstornosAbatidosMes { get; set; }
         public decimal SaldoReembolsosTerceirosMes { get; set; }
+        public decimal SaldoFluxoEmprestimosMes { get; set; }
 
         public decimal VariacaoEntradasMoMPercentual { get; set; }
         public decimal VariacaoSaidasMoMPercentual { get; set; }
@@ -121,6 +123,42 @@ namespace GestorContas.Web.Models.ViewModels
         public bool DasCompetenciaAVencer { get; set; }
         public int DasPendentesAnoCount { get; set; }
         public int CertidoesAlertaCount { get; set; }
+    }
+
+    public class ApuracaoEmprestimosIsoladaViewModel
+    {
+        public bool PossuiDados { get; set; }
+        public decimal TotalTomadoContaControle { get; set; }
+        public decimal TotalBaixadoContaControle { get; set; }
+        public decimal SaldoContaControle { get; set; }
+
+        public decimal EntradasEmprestimoCaixaProprioAno { get; set; }
+        public decimal AmortizacoesPagasCaixaProprioAno { get; set; }
+        public decimal AmortizacoesPagasCaixaProprioMes { get; set; }
+
+        public decimal AmortizacoesSemBaixaNaContaControle { get; set; }
+        public int AmortizacoesSemBaixaCount { get; set; }
+        public decimal SaldoResidualEstimado { get; set; }
+
+        public decimal PatrimonioProprioIsolado { get; set; }
+        public decimal PosicaoConsolidadaContabil { get; set; }
+        public decimal PosicaoConsolidadaEstimada { get; set; }
+
+        public List<ContaSaldoViewModel> ContasIsoladasEmprestimo { get; set; } = new();
+        public List<MovimentoEmprestimoIsoladoViewModel> MovimentosContaControle { get; set; } = new();
+        public List<MovimentoEmprestimoIsoladoViewModel> MovimentosCaixaProprio { get; set; } = new();
+    }
+
+    public class MovimentoEmprestimoIsoladoViewModel
+    {
+        public int Id { get; set; }
+        public DateTime Data { get; set; }
+        public string Descricao { get; set; } = string.Empty;
+        public string ContaNome { get; set; } = string.Empty;
+        public string CategoriaNome { get; set; } = string.Empty;
+        public bool EhEntrada { get; set; }
+        public decimal Valor { get; set; }
+        public bool SemBaixaPareadaNaContaControle { get; set; }
     }
 
     public class ScoreSaudeFinanceiraViewModel
