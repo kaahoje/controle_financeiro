@@ -110,6 +110,7 @@ namespace GestorContas.Web.Models.ViewModels
         public int NotasFiscaisPendentesCount { get; set; }
 
         public bool DasCompetenciaPago { get; set; }
+        public bool DasCompetenciaAVencer { get; set; }
         public int DasPendentesAnoCount { get; set; }
         public int CertidoesAlertaCount { get; set; }
     }

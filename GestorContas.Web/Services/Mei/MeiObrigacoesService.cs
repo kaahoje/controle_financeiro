@@ -88,11 +88,148 @@ namespace GestorContas.Web.Services.Mei
             }
         }
 
+        public async Task SincronizarDasComExtratoPjAsync(int ano)
+        {
+            if (ano <= 0) return;
+
+            var pagamentosImpostosPj = await _context.Lancamentos
+                .AsNoTracking()
+                .Include(l => l.Conta)
+                .Include(l => l.Categoria)
+                .Where(l => l.Tipo == TipoLancamento.Saida
+                            && l.Data.Year == ano
+                            && l.Conta != null
+                            && l.Conta.Nome.Contains("PJ")
+                            && l.Categoria != null
+                            && l.Categoria.Nome == "IMPOSTOS")
+                .OrderBy(l => l.Data)
+                .ThenBy(l => l.Id)
+                .ToListAsync();
+
+            if (!pagamentosImpostosPj.Any())
+                return;
+
+            var dasExistentes = await _context.MeiDasMensais
+                .Where(d => d.AnoCompetencia == ano)
+                .ToListAsync();
+
+            var porMes = dasExistentes.ToDictionary(d => d.MesCompetencia);
+            var mesesPagos = new HashSet<int>(
+                dasExistentes
+                    .Where(d => d.Pago && (string.IsNullOrEmpty(d.Observacoes) || !d.Observacoes.Contains("[Auto-Extrato PJ]")))
+                    .Select(d => d.MesCompetencia));
+
+            var config = await ObterConfiguracaoAsync();
+            var (inss, icms, iss) = ObterComposicaoDas2026(config.TipoAtividade);
+            var hoje = DateTime.Today;
+            var atribuicoes = new Dictionary<int, Lancamento>();
+            var naoAtribuidos = new List<Lancamento>();
+
+            // Passagem 1: vínculo direto por competência explícita na descrição (MM/yyyy) ou mês anterior ao pagamento
+            foreach (var pag in pagamentosImpostosPj)
+            {
+                int? compMes = null;
+                var match = System.Text.RegularExpressions.Regex.Match(pag.Descricao ?? string.Empty, @"\b(0?[1-9]|1[0-2])/(20\d{2})\b");
+                if (match.Success && int.TryParse(match.Groups[1].Value, out var mDesc) && int.TryParse(match.Groups[2].Value, out var aDesc) && aDesc == ano)
+                {
+                    compMes = mDesc;
+                }
+                else if (pag.Data.Month >= 2)
+                {
+                    compMes = pag.Data.Month - 1;
+                }
+
+                if (compMes.HasValue && compMes.Value >= 1 && compMes.Value <= 11 && !mesesPagos.Contains(compMes.Value) && !atribuicoes.ContainsKey(compMes.Value))
+                {
+                    atribuicoes[compMes.Value] = pag;
+                    mesesPagos.Add(compMes.Value);
+                }
+                else
+                {
+                    naoAtribuidos.Add(pag);
+                }
+            }
+
+            // Passagem 2: pagamentos excedentes quitam a competência em aberto mais antiga do ano (1..11) até a data atual
+            var maxMesAberto = ano < hoje.Year ? 11 : Math.Min(11, Math.Max(0, hoje.Month - (hoje.Day < 20 ? 2 : 1)));
+            foreach (var pag in naoAtribuidos)
+            {
+                var mesAberto = Enumerable.Range(1, maxMesAberto).FirstOrDefault(m => !mesesPagos.Contains(m));
+                if (mesAberto <= 0)
+                    break;
+
+                atribuicoes[mesAberto] = pag;
+                mesesPagos.Add(mesAberto);
+            }
+
+            if (!atribuicoes.Any())
+                return;
+
+            var checklistDas = await _context.MeiChecklistItensMensais
+                .Where(c => c.Ano == ano && c.CodigoPadrao == "PAGAMENTO_DAS")
+                .ToListAsync();
+
+            bool alterou = false;
+            foreach (var (mesComp, pag) in atribuicoes.OrderBy(kv => kv.Key))
+            {
+                var dataVenc = CalcularVencimentoDia20(
+                    new DateTime(ano, mesComp, 1).AddMonths(1).Year,
+                    new DateTime(ano, mesComp, 1).AddMonths(1).Month);
+                var obsAuto = $"[Auto-Extrato PJ] Lançamento #{pag.Id}: {pag.Descricao} ({pag.Data:dd/MM/yyyy})";
+
+                if (!porMes.TryGetValue(mesComp, out var das))
+                {
+                    das = new MeiDasMensal
+                    {
+                        MesCompetencia = mesComp,
+                        AnoCompetencia = ano,
+                        DataVencimento = dataVenc,
+                        ValorInss = inss,
+                        ValorIcms = icms,
+                        ValorIss = iss,
+                        MultaJuros = Math.Max(0m, pag.Valor - (inss + icms + iss)),
+                        ValorTotal = pag.Valor,
+                        Pago = true,
+                        DataPagamento = pag.Data,
+                        Observacoes = obsAuto,
+                        DataAtualizacao = DateTime.Now
+                    };
+                    _context.MeiDasMensais.Add(das);
+                    alterou = true;
+                }
+                else if (!das.Pago || (das.Observacoes?.Contains("[Auto-Extrato PJ]") ?? false))
+                {
+                    if (!das.Pago || das.ValorTotal != pag.Valor || das.DataPagamento != pag.Data || das.Observacoes != obsAuto)
+                    {
+                        das.ValorTotal = pag.Valor;
+                        das.MultaJuros = Math.Max(0m, pag.Valor - (das.ValorInss + das.ValorIcms + das.ValorIss));
+                        das.Pago = true;
+                        das.DataPagamento = pag.Data;
+                        das.Observacoes = obsAuto;
+                        das.DataAtualizacao = DateTime.Now;
+                        alterou = true;
+                    }
+                }
+
+                var itemCheck = checklistDas.FirstOrDefault(c => c.Mes == mesComp);
+                if (itemCheck != null && !itemCheck.Concluido)
+                {
+                    itemCheck.Concluido = true;
+                    itemCheck.DataConclusao = pag.Data;
+                    alterou = true;
+                }
+            }
+
+            if (alterou)
+                await _context.SaveChangesAsync();
+        }
+
         public async Task<PainelMeiPrefeiturasViewModel> ConstruirPainelMeiAsync(int mesFiltro, int anoFiltro)
         {
             var hoje = DateTime.Today;
             var mesCal = mesFiltro > 0 ? mesFiltro : hoje.Month;
             var anoCal = anoFiltro > 0 ? anoFiltro : hoje.Year;
+            await SincronizarDasComExtratoPjAsync(anoCal);
             var config = await ObterConfiguracaoAsync();
 
             // Competência do DAS que vence no mês selecionado (sempre o mês anterior)
@@ -782,6 +919,7 @@ namespace GestorContas.Web.Services.Mei
 
         public async Task<MeiDasMensal> ObterOuCriarDasAsync(int mesCompetencia, int anoCompetencia)
         {
+            await SincronizarDasComExtratoPjAsync(anoCompetencia);
             var existente = await _context.MeiDasMensais
                 .FirstOrDefaultAsync(d => d.MesCompetencia == mesCompetencia && d.AnoCompetencia == anoCompetencia);
             if (existente != null)
@@ -970,6 +1108,7 @@ namespace GestorContas.Web.Services.Mei
             var relatorios = await _context.MeiRelatoriosMensais.AsNoTracking()
                 .Where(r => r.Ano == ano)
                 .ToListAsync();
+            await SincronizarDasComExtratoPjAsync(ano);
             var dasList = await _context.MeiDasMensais.AsNoTracking()
                 .Where(d => d.AnoCompetencia == ano)
                 .ToListAsync();
@@ -1032,6 +1171,9 @@ namespace GestorContas.Web.Services.Mei
             }
 
             var totalDespesas = relatorios.Sum(r => r.TotalDespesasComprovadasMes);
+            var totalImpostosPjExtrato = despesasPjAno
+                .Where(l => l.Categoria != null && l.Categoria.Nome == "IMPOSTOS")
+                .Sum(l => l.Valor);
             var parcelaIsenta = Math.Round((totalComercioInd * 0.08m) + (totalServicos * 0.32m), 2);
             var lucroLiquido = Math.Max(0m, totalConsolidado - totalDespesas);
             var tributavel = Math.Max(0m, lucroLiquido - parcelaIsenta);
@@ -1047,7 +1189,7 @@ namespace GestorContas.Web.Services.Mei
                 TotalServicosComNotaAno = linhas.Sum(l => l.ServicosComNota),
                 TotalConsolidadoTeto = totalConsolidado,
                 TotalDespesasAno = totalDespesas,
-                TotalDasPagoAno = dasList.Where(d => d.Pago).Sum(d => d.ValorTotal),
+                TotalDasPagoAno = Math.Max(totalImpostosPjExtrato, dasList.Where(d => d.Pago).Sum(d => d.ValorTotal)),
                 ParcelaIsentaIrpf = parcelaIsenta,
                 LucroLiquidoContabil = lucroLiquido,
                 ParcelaTributavelIrpf = tributavel,

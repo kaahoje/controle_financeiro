@@ -177,6 +177,16 @@ using (var scope = app.Services.CreateScope())
             context.Database.ExecuteSqlRaw("ALTER TABLE MeiDeclaracoesAnuais ADD COLUMN ArquivoRecibo TEXT NULL;");
         }
 
+        // Coluna MonitorarValidade em MeiCertidoesRegularidade (migração idempotente)
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT MonitorarValidade FROM MeiCertidoesRegularidade LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE MeiCertidoesRegularidade ADD COLUMN MonitorarValidade INTEGER NOT NULL DEFAULT 0;");
+        }
+
         // Novas colunas em Prefeituras para vínculo com faturamento MEI, NFS-e, recebimento efetivo e cliente
         var colunasPrefeituras = new (string Nome, string Definicao)[]
         {
@@ -285,6 +295,7 @@ using (var scope = app.Services.CreateScope())
                 DataValidade TEXT NULL,
                 UrlPortalEmissao TEXT NULL,
                 Observacoes TEXT NULL,
+                MonitorarValidade INTEGER NOT NULL DEFAULT 0,
                 DataAtualizacao TEXT NOT NULL
             );
 

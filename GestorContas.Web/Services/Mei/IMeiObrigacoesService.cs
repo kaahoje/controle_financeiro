@@ -18,5 +18,6 @@ namespace GestorContas.Web.Services.Mei
         Task<DeclaracaoAnualMeiFormViewModel> ObterFormularioDeclaracaoAnualAsync(int anoCalendario);
         Task<ResumoAnualMeiViewModel> ObterResumoAnualAsync(int ano);
         Task SincronizarChecklistPorCodigoAsync(int mes, int ano, string codigoPadrao, bool concluido);
+        Task SincronizarDasComExtratoPjAsync(int ano);
     }
 }

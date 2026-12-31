@@ -474,6 +474,7 @@ namespace GestorContas.Web.Controllers
                 existente.DataValidade = model.DataValidade;
                 existente.UrlPortalEmissao = model.UrlPortalEmissao;
                 existente.Observacoes = model.Observacoes;
+                existente.MonitorarValidade = model.MonitorarValidade;
                 existente.DataAtualizacao = DateTime.Now;
             }
 

@@ -444,8 +444,8 @@
                         <div class="col-4">
                             <div class="cf-mini-stat">
                                 <div class="small text-muted" style="font-size: 0.72rem;">DAS do Mês</div>
-                                <div class="fw-bold @(pj.DasCompetenciaPago ? "text-success" : "text-warning")">
-                                    @(pj.DasCompetenciaPago ? "Pago" : "Pendente")
+                                <div class="fw-bold @(pj.DasCompetenciaPago ? "text-success" : (pj.DasCompetenciaAVencer ? "text-primary" : "text-warning"))">
+                                    @(pj.DasCompetenciaPago ? "Pago" : (pj.DasCompetenciaAVencer ? "A vencer" : "Pendente"))
                                 </div>
                             </div>
                         </div>

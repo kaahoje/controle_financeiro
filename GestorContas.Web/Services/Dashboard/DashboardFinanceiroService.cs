@@ -13,11 +13,13 @@ namespace GestorContas.Web.Services.Dashboard
     public class DashboardFinanceiroService : IDashboardFinanceiroService
     {
         private readonly AppDbContext _context;
+        private readonly Mei.IMeiObrigacoesService _meiObrigacoesService;
         private static readonly CultureInfo PtBr = new("pt-BR");
 
-        public DashboardFinanceiroService(AppDbContext context)
+        public DashboardFinanceiroService(AppDbContext context, Mei.IMeiObrigacoesService meiObrigacoesService)
         {
             _context = context;
+            _meiObrigacoesService = meiObrigacoesService;
         }
 
         public async Task<DashboardViewModel> ConstruirDashboardAsync(int mes, int ano)
@@ -60,9 +62,15 @@ namespace GestorContas.Web.Services.Dashboard
                 .Where(r => r.Ano == anoRef)
                 .ToListAsync();
 
-            var meiDasAno = await _context.MeiDasMensais
+            var dataCompDasMesRef = new DateTime(anoRef, mesRef, 1).AddMonths(-1);
+            await _meiObrigacoesService.SincronizarDasComExtratoPjAsync(anoRef);
+            if (dataCompDasMesRef.Year != anoRef)
+                await _meiObrigacoesService.SincronizarDasComExtratoPjAsync(dataCompDasMesRef.Year);
+
+            var meiDasRelevantes = await _context.MeiDasMensais
                 .AsNoTracking()
-                .Where(d => d.AnoCompetencia == anoRef)
+                .Where(d => d.AnoCompetencia == anoRef
+                            || (d.AnoCompetencia == dataCompDasMesRef.Year && d.MesCompetencia == dataCompDasMesRef.Month))
                 .ToListAsync();
 
             var certidoesMei = await _context.MeiCertidoesRegularidade
@@ -470,9 +478,14 @@ namespace GestorContas.Web.Services.Dashboard
                             && string.IsNullOrWhiteSpace(p.ArquivoNotaFiscal))
                 .Count();
 
-            var dasMesRef = meiDasAno.FirstOrDefault(d => d.MesCompetencia == mesRef);
-            var dasPendentesAno = meiDasAno.Count(d => !d.Pago && d.DataVencimento.Date <= hoje);
-            var certidoesAlerta = certidoesMei.Count(c => !c.DataValidade.HasValue || c.DataValidade.Value.Date <= hoje.AddDays(15));
+            var dasMesRef = meiDasRelevantes.FirstOrDefault(d => d.AnoCompetencia == dataCompDasMesRef.Year && d.MesCompetencia == dataCompDasMesRef.Month);
+            var vencDasMesRef = new DateTime(anoRef, mesRef, 20);
+            var dasPagoNoMes = dasMesRef?.Pago ?? false;
+            var dasAVencerNoMes = !dasPagoNoMes && (dasMesRef?.DataVencimento.Date ?? vencDasMesRef) > hoje;
+            var dasPendentesAno = meiDasRelevantes.Count(d => d.AnoCompetencia == anoRef && !d.Pago && d.DataVencimento.Date <= hoje);
+            var certidoesAlerta = certidoesMei.Count(c =>
+                (c.DataValidade.HasValue && c.DataValidade.Value.Date <= hoje.AddDays(15))
+                || (c.MonitorarValidade && !c.DataValidade.HasValue));
 
             var projecaoRunRateMei = mesesComFaturamentoMei > 0
                 ? Math.Round((faturamentoMeiAno / mesesComFaturamentoMei) * 12m, 2)
@@ -490,7 +503,8 @@ namespace GestorContas.Web.Services.Dashboard
                 RecebiveisVencidosCount = recebiveisVencidos.Count,
                 RecebiveisProximos30DiasTotal = recebiveisProx30.Sum(p => p.Valor ?? 0m),
                 NotasFiscaisPendentesCount = nfPendentes,
-                DasCompetenciaPago = dasMesRef?.Pago ?? false,
+                DasCompetenciaPago = dasPagoNoMes,
+                DasCompetenciaAVencer = dasAVencerNoMes,
                 DasPendentesAnoCount = dasPendentesAno,
                 CertidoesAlertaCount = certidoesAlerta
             };

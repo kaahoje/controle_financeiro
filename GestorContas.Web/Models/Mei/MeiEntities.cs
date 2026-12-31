@@ -329,6 +329,9 @@ namespace GestorContas.Web.Models.Mei
         [StringLength(500)]
         public string? Observacoes { get; set; }
 
+        [Display(Name = "Monitorar Validade")]
+        public bool MonitorarValidade { get; set; }
+
         public DateTime DataAtualizacao { get; set; } = DateTime.Now;
     }
 
