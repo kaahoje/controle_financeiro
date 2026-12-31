@@ -136,8 +136,8 @@
                                     <i class="bi bi-list-ul"></i>
                                 </button>
                                 <button type="button" class="btn btn-outline-primary py-0 px-2"
-                                        title="Abrir Relatório Anexo X de @l.NomeMes/@Model.Ano"
-                                        onclick="abrirModal('/Mei/RelatorioMei?mes=@l.Mes&ano=@Model.Ano', 'Relatório Mensal (Anexo X) - @l.NomeMes/@Model.Ano', 'modal-xl')">
+                                        title="Abrir Relatório Anexo X de @l.NomeMes/@Model.Ano em novo popup"
+                                        onclick="abrirAnexoXEmPopup(@l.Mes, @Model.Ano, 'Relatório Mensal (Anexo X) - @l.NomeMes/@Model.Ano')">
                                     <i class="bi bi-folder2-open me-1"></i>Abrir
                                 </button>
                                 <button type="button" class="btn btn-outline-dark py-0 px-2"
@@ -285,18 +285,100 @@
     </div>
 </div>
 
+<!-- Popup Secundário: Relatório Mensal (Anexo X) sem fechar o Relatório Anual -->
+<div class="modal fade" id="modalAnexoXSecundario" tabindex="-1" aria-hidden="true" style="z-index: 1060;">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content shadow-lg border-0">
+            <div class="modal-header bg-primary text-white py-2">
+                <h5 class="modal-title fw-bold mb-0" id="tituloModalAnexoXSecundario">Relatório Mensal (Anexo X)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body" id="modalAnexoXSecundarioBody"></div>
+        </div>
+    </div>
+</div>
+
 <script>
-    function garantirPopupExtratoAnualNoBody() {
-        const $novo = $('#resumoAnualMeiContainer').siblings('#modalExtratoAnualMei');
+    function garantirPopupAnualNoBody(id) {
+        const $novo = $('#resumoAnualMeiContainer').siblings('#' + id);
         if ($novo.length) {
-            $('body > #modalExtratoAnualMei').remove();
+            $('body > #' + id).remove();
             $novo.appendTo('body');
         }
-        return document.getElementById('modalExtratoAnualMei');
+        const el = document.getElementById(id);
+        if (el) {
+            $(el).off('hidden.bs.modal.keepParent').on('hidden.bs.modal.keepParent', function () {
+                if ($('.modal.show').length > 0) {
+                    $('body').addClass('modal-open');
+                }
+            });
+        }
+        return el;
+    }
+
+    function vincularFormAnexoXSecundario(anoResumo) {
+        $('#modalAnexoXSecundarioBody form').off('submit.anexoXSec').on('submit.anexoXSec', function (e) {
+            e.preventDefault();
+            const form = $(this);
+            const url = form.attr('action');
+            const formData = new FormData(this);
+
+            $.ajax({
+                url: url,
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function (response) {
+                    if (response && response.success) {
+                        const el = document.getElementById('modalAnexoXSecundario');
+                        if (el) bootstrap.Modal.getOrCreateInstance(el).hide();
+                        if (typeof showToast === 'function') {
+                            showToast(response.message || 'Relatório Anexo X salvo com sucesso!', 'Sucesso', 'success');
+                        }
+                        // Atualiza o Relatório Anual em segundo plano sem fechar o popup principal
+                        $.get('/Mei/ResumoAnualMei?ano=' + anoResumo, function (html) {
+                            $('#mainModalBody').html(html);
+                        });
+                    } else {
+                        $('#modalAnexoXSecundarioBody').html(response);
+                        vincularFormAnexoXSecundario(anoResumo);
+                        if (typeof initMasks === 'function') initMasks();
+                    }
+                },
+                error: function (xhr) {
+                    if (xhr.status === 400 || xhr.status === 200) {
+                        $('#modalAnexoXSecundarioBody').html(xhr.responseText);
+                        vincularFormAnexoXSecundario(anoResumo);
+                        if (typeof initMasks === 'function') initMasks();
+                    } else if (typeof showToast === 'function') {
+                        showToast('Ocorreu um erro ao salvar o Relatório Anexo X.', 'Erro', 'danger');
+                    }
+                }
+            });
+        });
+    }
+
+    function abrirAnexoXEmPopup(mes, ano, titulo) {
+        const el = garantirPopupAnualNoBody('modalAnexoXSecundario');
+        if (!el) return;
+
+        $('#tituloModalAnexoXSecundario').text(titulo || ('Relatório Mensal (Anexo X) - ' + String(mes).padStart(2, '0') + '/' + ano));
+        $('#modalAnexoXSecundarioBody').html('<div class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Carregando...</span></div></div>');
+
+        bootstrap.Modal.getOrCreateInstance(el).show();
+
+        $.get('/Mei/RelatorioMei?mes=' + mes + '&ano=' + ano, function (data) {
+            $('#modalAnexoXSecundarioBody').html(data);
+            vincularFormAnexoXSecundario(@Model.Ano);
+            if (typeof initMasks === 'function') initMasks();
+        }).fail(function () {
+            $('#modalAnexoXSecundarioBody').html('<div class="alert alert-danger m-3">Não foi possível carregar o Relatório Anexo X.</div>');
+        });
     }
 
     function abrirPopupExtratoAnualMei(mes, labelPeriodo) {
-        const el = garantirPopupExtratoAnualNoBody();
+        const el = garantirPopupAnualNoBody('modalExtratoAnualMei');
         if (!el) return;
 
         $('#tituloModalExtratoAnualMei').html('<i class="bi bi-list-columns-reverse me-2"></i>Receitas e Despesas — ' + labelPeriodo);

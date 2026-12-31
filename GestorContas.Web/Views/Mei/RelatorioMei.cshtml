@@ -495,7 +495,12 @@
     function trocarCompetenciaRelatorioMei() {
         const m = $('#relMeiMesSel').val();
         const a = $('#relMeiAnoSel').val();
-        abrirModal('/Mei/RelatorioMei?mes=' + m + '&ano=' + a, 'Relatório Mensal de Receitas Brutas - ' + String(m).padStart(2, '0') + '/' + a, 'modal-xl');
+        const titulo = 'Relatório Mensal de Receitas Brutas - ' + String(m).padStart(2, '0') + '/' + a;
+        if ($('#relatorioMeiContainer').closest('#modalAnexoXSecundarioBody').length && typeof abrirAnexoXEmPopup === 'function') {
+            abrirAnexoXEmPopup(m, a, titulo);
+        } else {
+            abrirModal('/Mei/RelatorioMei?mes=' + m + '&ano=' + a, titulo, 'modal-xl');
+        }
     }
 
     $(function () {
