@@ -17,6 +17,9 @@
                 }
             </select>
             <button type="button" class="btn btn-sm btn-outline-primary" onclick="trocarAnoResumoMei()">Carregar</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnToggleDetalhesAnual" onclick="alternarTodosDetalhesAnual()" title="Expandir ou recolher o detalhamento de receitas e despesas de todos os meses">
+                <i class="bi bi-list-nested me-1"></i> Detalhar Tudo
+            </button>
             <button type="button" id="btnImprimirLoteAnexoX" class="btn btn-sm btn-dark" onclick="imprimirLoteAnexoX()" title="Imprimir todos os meses selecionados em uma única impressão">
                 <i class="bi bi-printer-fill me-1"></i> Imprimir em Lote (12)
             </button>
@@ -78,11 +81,27 @@
                 @foreach (var l in Model.Meses)
                 {
                     var totalLinha = l.TotalRelatorioMensal ?? l.RecebimentosPrefeiturasMei;
+                    var temDetalhes = l.ReceitasDoMes.Any() || l.DespesasDoMes.Any();
+                    var detailId = $"detalheMesAnual_{Model.Ano}_{l.Mes}";
                     <tr>
                         <td class="text-center">
                             <input type="checkbox" class="form-check-input chk-lote-anexo" value="@l.Mes" checked />
                         </td>
-                        <td class="fw-semibold">@l.NomeMes</td>
+                        <td class="fw-semibold">
+                            @if (temDetalhes)
+                            {
+                                <button type="button"
+                                        class="btn btn-link btn-sm p-0 text-decoration-none text-dark fw-semibold btn-toggle-detalhe-mes"
+                                        data-target="#@detailId"
+                                        title="Clique para listar receitas e despesas de @l.NomeMes/@Model.Ano">
+                                    <i class="bi bi-chevron-right me-1 icone-toggle-mes"></i>@l.NomeMes
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="ms-3">@l.NomeMes</span>
+                            }
+                        </td>
                         <td class="text-center">
                             @if (l.QtdRecebimentosMei > 0)
                             {
@@ -136,6 +155,103 @@
                             </div>
                         </td>
                     </tr>
+                    @if (temDetalhes)
+                    {
+                        <tr id="@detailId" class="linha-detalhe-mes-anual d-none bg-light">
+                            <td colspan="9" class="p-3">
+                                <div class="row g-3">
+                                    <div class="col-lg-7">
+                                        <div class="fw-bold small text-success mb-1">
+                                            <i class="bi bi-arrow-up-circle-fill me-1"></i>Receitas MEI em @l.NomeMes/@Model.Ano (@l.ReceitasDoMes.Count)
+                                        </div>
+                                        @if (l.ReceitasDoMes.Any())
+                                        {
+                                            <table class="table table-xs table-sm table-bordered bg-white mb-0 small">
+                                                <thead class="table-success">
+                                                    <tr>
+                                                        <th>Data</th>
+                                                        <th>Cliente</th>
+                                                        <th>Descrição</th>
+                                                        <th class="text-center">NFS-e</th>
+                                                        <th class="text-end">Valor</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var rec in l.ReceitasDoMes)
+                                                    {
+                                                        var dtRec = rec.DataRecebimentoEfetivo ?? rec.DataEmissaoNota ?? rec.VencimentoDaParcela ?? rec.Data;
+                                                        <tr>
+                                                            <td class="text-nowrap">@(dtRec?.ToString("dd/MM/yyyy") ?? "-")</td>
+                                                            <td>@(rec.Cliente?.Nome ?? "-")</td>
+                                                            <td>@rec.Descricao</td>
+                                                            <td class="text-center text-nowrap">
+                                                                @if (!string.IsNullOrWhiteSpace(rec.ArquivoNotaFiscal))
+                                                                {
+                                                                    <button type="button"
+                                                                            class="btn btn-link btn-sm p-0 text-decoration-none btn-visualizar-nf"
+                                                                            data-url="@Url.Action("VisualizarNotaFiscal", "Prefeituras", new { id = rec.Id })"
+                                                                            data-download-url="@Url.Action("BaixarNotaFiscal", "Prefeituras", new { id = rec.Id })"
+                                                                            data-titulo="Nota Fiscal — @rec.Descricao">
+                                                                        <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i>@(string.IsNullOrWhiteSpace(rec.NumeroNotaFiscal) ? "Ver" : $"#{rec.NumeroNotaFiscal}")
+                                                                    </button>
+                                                                }
+                                                                else if (rec.NotaFiscalEmitida)
+                                                                {
+                                                                    <span class="badge bg-success-subtle text-success">Emitida</span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <span class="badge bg-warning-subtle text-warning-emphasis">Sem nota</span>
+                                                                }
+                                                            </td>
+                                                            <td class="text-end fw-semibold text-success">@((rec.Valor ?? 0m).ToString("C"))</td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        }
+                                        else
+                                        {
+                                            <div class="text-muted small fst-italic">Nenhuma receita MEI no mês.</div>
+                                        }
+                                    </div>
+                                    <div class="col-lg-5">
+                                        <div class="fw-bold small text-danger mb-1">
+                                            <i class="bi bi-arrow-down-circle-fill me-1"></i>Despesas Operacionais PJ em @l.NomeMes/@Model.Ano (@l.DespesasDoMes.Count)
+                                        </div>
+                                        @if (l.DespesasDoMes.Any())
+                                        {
+                                            <table class="table table-xs table-sm table-bordered bg-white mb-0 small">
+                                                <thead class="table-danger">
+                                                    <tr>
+                                                        <th>Data</th>
+                                                        <th>Categoria</th>
+                                                        <th>Descrição</th>
+                                                        <th class="text-end">Valor</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var desp in l.DespesasDoMes)
+                                                    {
+                                                        <tr>
+                                                            <td class="text-nowrap">@desp.Data.ToString("dd/MM/yyyy")</td>
+                                                            <td>@(desp.Categoria?.Nome ?? "-")</td>
+                                                            <td>@desp.Descricao</td>
+                                                            <td class="text-end fw-semibold text-danger">@desp.Valor.ToString("C")</td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        }
+                                        else
+                                        {
+                                            <div class="text-muted small fst-italic">Nenhuma despesa operacional PJ no mês.</div>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
                 }
             </tbody>
             <tfoot class="table-light fw-bold">
@@ -176,12 +292,33 @@
         abrirModal('/Mei/ResumoAnualMei?ano=' + a, 'Relatório Anual (Anexo X) - ' + a, 'modal-xl');
     }
 
+    function alternarTodosDetalhesAnual() {
+        const $linhas = $('.linha-detalhe-mes-anual');
+        const algumFechado = $linhas.filter('.d-none').length > 0;
+        $linhas.toggleClass('d-none', !algumFechado);
+        $('.icone-toggle-mes')
+            .toggleClass('bi-chevron-down', algumFechado)
+            .toggleClass('bi-chevron-right', !algumFechado);
+        $('#btnToggleDetalhesAnual').html(algumFechado
+            ? '<i class="bi bi-chevron-up me-1"></i> Recolher Tudo'
+            : '<i class="bi bi-list-nested me-1"></i> Detalhar Tudo');
+    }
+
     $(function () {
         $('#chkTodosLoteAnexoX').on('change', function () {
             $('.chk-lote-anexo').prop('checked', $(this).is(':checked'));
             atualizarBtnLoteAnexoX();
         });
         $('.chk-lote-anexo').on('change', atualizarBtnLoteAnexoX);
+        $('.btn-toggle-detalhe-mes').on('click', function () {
+            const target = $(this).data('target');
+            const $row = $(target);
+            const abrindo = $row.hasClass('d-none');
+            $row.toggleClass('d-none', !abrindo);
+            $(this).find('.icone-toggle-mes')
+                .toggleClass('bi-chevron-down', abrindo)
+                .toggleClass('bi-chevron-right', !abrindo);
+        });
         atualizarBtnLoteAnexoX();
     });
 </script>

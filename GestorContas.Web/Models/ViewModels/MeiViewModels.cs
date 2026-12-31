@@ -201,5 +201,7 @@ namespace GestorContas.Web.Models.ViewModels
         public decimal DespesasComprovadas { get; set; }
         public bool? DasPago { get; set; }
         public decimal? ValorDas { get; set; }
+        public List<Prefeitura> ReceitasDoMes { get; set; } = new();
+        public List<Lancamento> DespesasDoMes { get; set; } = new();
     }
 }

@@ -955,6 +955,18 @@ namespace GestorContas.Web.Services.Mei
             var prefeituras = todosMei
                 .Where(p => ObterDataCompetenciaMei(p)?.Year == ano)
                 .ToList();
+            var despesasPjAno = await _context.Lancamentos.AsNoTracking()
+                .Include(l => l.Conta)
+                .Include(l => l.Categoria)
+                .Where(l => l.Tipo == TipoLancamento.Saida
+                            && !l.EhRetiradaLucro
+                            && l.Data.Year == ano
+                            && l.Conta != null
+                            && l.Conta.Nome.Contains("PJ")
+                            && (l.Categoria == null || !l.Categoria.ParaTransferencia))
+                .OrderBy(l => l.Data)
+                .ThenBy(l => l.Id)
+                .ToListAsync();
             var relatorios = await _context.MeiRelatoriosMensais.AsNoTracking()
                 .Where(r => r.Ano == ano)
                 .ToListAsync();
@@ -971,8 +983,13 @@ namespace GestorContas.Web.Services.Mei
 
             for (int m = 1; m <= 12; m++)
             {
-                var prefM = prefeituras.Where(p => ObterDataCompetenciaMei(p)?.Month == m).ToList();
+                var prefM = prefeituras
+                    .Where(p => ObterDataCompetenciaMei(p)?.Month == m)
+                    .OrderBy(ObterDataCompetenciaMei)
+                    .ToList();
+                var despM = despesasPjAno.Where(l => l.Data.Month == m).ToList();
                 var somaPrefM = prefM.Sum(p => p.Valor ?? 0m);
+                var somaDespM = despM.Sum(l => l.Valor);
                 var relM = relatorios.FirstOrDefault(r => r.Mes == m);
                 var dasM = dasList.FirstOrDefault(d => d.MesCompetencia == m);
 
@@ -1006,9 +1023,11 @@ namespace GestorContas.Web.Services.Mei
                     ServicosComNota = srvComNotaM,
                     TotalRelatorioMensal = relM?.TotalGeral,
                     StatusRelatorio = relM?.Status,
-                    DespesasComprovadas = relM?.TotalDespesasComprovadasMes ?? 0m,
+                    DespesasComprovadas = relM != null ? relM.TotalDespesasComprovadasMes : somaDespM,
                     DasPago = dasM?.Pago,
-                    ValorDas = dasM?.ValorTotal
+                    ValorDas = dasM?.ValorTotal,
+                    ReceitasDoMes = prefM,
+                    DespesasDoMes = despM
                 });
             }
 
