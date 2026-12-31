@@ -56,6 +56,13 @@ namespace GestorContas.Web.Models.ViewModels
         public decimal PatrimonioFinalOtimista { get; set; }
         public int MesesAutonomiaAtual => DespesaBaseAplicada > 0 ? (int)Math.Floor(ReservaLiquidezAtual / DespesaBaseAplicada) : 0;
 
+        // Simulação Baseada no Último Mês Realizado
+        public string UltimoMesCompetenciaLabel { get; set; } = string.Empty;
+        public decimal RendaUltimoMes { get; set; }
+        public decimal DespesaUltimoMes { get; set; }
+        public decimal SaldoLivreUltimoMes => RendaUltimoMes - DespesaUltimoMes;
+        public decimal PatrimonioFinalUltimoMes { get; set; }
+
         // Séries para Chart.js e Tabela Anual
         public List<PontoProjecaoMensalDto> SerieMensal { get; set; } = new();
         public List<ResumoAnualProjecaoDto> ResumoAnual { get; set; } = new();
@@ -76,6 +83,7 @@ namespace GestorContas.Web.Models.ViewModels
         public string Nome { get; set; } = string.Empty;
         public string Subtitulo { get; set; } = string.Empty;
         public decimal Valor { get; set; }
+        public decimal? DespesaAssociada { get; set; }
         public bool Selecionado { get; set; }
         public bool Recomendado { get; set; }
     }
@@ -102,9 +110,11 @@ namespace GestorContas.Web.Models.ViewModels
         public decimal PatrimonioBase { get; set; }
         public decimal PatrimonioConservador { get; set; }
         public decimal PatrimonioOtimista { get; set; }
+        public decimal PatrimonioUltimoMes { get; set; }
         public decimal FluxoLivreBase { get; set; }
         public decimal FluxoLivreConservador { get; set; }
         public decimal FluxoLivreOtimista { get; set; }
+        public decimal FluxoLivreUltimoMes { get; set; }
         public string? MarcosNoMes { get; set; }
     }
 
@@ -118,6 +128,7 @@ namespace GestorContas.Web.Models.ViewModels
         public decimal PatrimonioFimAnoBase { get; set; }
         public decimal PatrimonioFimAnoConservador { get; set; }
         public decimal PatrimonioFimAnoOtimista { get; set; }
+        public decimal PatrimonioFimAnoUltimoMes { get; set; }
         public List<string> ConquistasNoAno { get; set; } = new();
     }
 }

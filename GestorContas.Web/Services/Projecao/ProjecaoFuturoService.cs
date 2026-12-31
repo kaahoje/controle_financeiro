@@ -143,6 +143,12 @@ namespace GestorContas.Web.Services.Projecao
             decimal despesaMedia12M = mesesComMovimento12M.Any() ? Math.Round(mesesComMovimento12M.Average(m => m.DespesaLimpa), 2) : 0m;
             decimal despesaP75_6M = CalcularPercentil(despesas6M, 0.75m);
 
+            var ultimoMesRef = historico12M.LastOrDefault(m => m.RendaLimpa > 0 && m.DespesaLimpa > 0)
+                ?? mesesComMovimento12M.LastOrDefault()
+                ?? new MesHistoricoProjecaoDto { Label = dataRef.ToString("MMM/yy", PtBr) };
+            decimal rendaUltimoMes = Math.Round(ultimoMesRef.RendaLimpa, 2);
+            decimal despesaUltimoMes = Math.Round(ultimoMesRef.DespesaLimpa, 2);
+
             decimal rendaBase = config.EstrategiaRenda switch
             {
                 EstrategiaProjecaoRenda.MedianaAparada6Meses => rendaAparada6M,
@@ -150,6 +156,7 @@ namespace GestorContas.Web.Services.Projecao
                 EstrategiaProjecaoRenda.MediaPonderadaRecente6Meses => wma6M,
                 EstrategiaProjecaoRenda.MediaCiclo12Meses => media12M,
                 EstrategiaProjecaoRenda.Manual => config.RendaManualBase ?? rendaAparada6M,
+                EstrategiaProjecaoRenda.UltimoMesRealizado => rendaUltimoMes,
                 _ => rendaAparada6M
             };
 
@@ -159,6 +166,7 @@ namespace GestorContas.Web.Services.Projecao
                 EstrategiaProjecaoDespesa.Media12Meses => despesaMedia12M,
                 EstrategiaProjecaoDespesa.Percentil75_6Meses => despesaP75_6M,
                 EstrategiaProjecaoDespesa.Manual => config.DespesaManualBase ?? despesaMedia6M,
+                EstrategiaProjecaoDespesa.UltimoMesRealizado => despesaUltimoMes,
                 _ => despesaMedia6M
             };
 
@@ -204,10 +212,19 @@ namespace GestorContas.Web.Services.Projecao
                     Subtitulo = "Suaviza sazonalidade anual completa de contratos e recebimentos.",
                     Valor = media12M,
                     Selecionado = config.EstrategiaRenda == EstrategiaProjecaoRenda.MediaCiclo12Meses
+                },
+                new()
+                {
+                    Estrategia = EstrategiaProjecaoRenda.UltimoMesRealizado,
+                    Nome = $"Último Mês ({ultimoMesRef.Label})",
+                    Subtitulo = $"Replica receita ({rendaUltimoMes.ToString("C0", PtBr)}) e despesa ({despesaUltimoMes.ToString("C0", PtBr)}) do último mês.",
+                    Valor = rendaUltimoMes,
+                    DespesaAssociada = despesaUltimoMes,
+                    Selecionado = config.EstrategiaRenda == EstrategiaProjecaoRenda.UltimoMesRealizado
                 }
             };
 
-            // 4. Simulação Mensal dos 3 Cenários (t = 1..HorizonteMeses)
+            // 4. Simulação Mensal dos 3 Cenários + Ritmo do Último Mês (t = 1..HorizonteMeses)
             decimal patrimonioInicialSimulacao = config.IncluirPassivosIsoladosNaMeta
                 ? patrimonioLiquido - passivosIsolados
                 : patrimonioLiquido;
@@ -218,6 +235,7 @@ namespace GestorContas.Web.Services.Projecao
             var simBase = SimularCenario(config.HorizonteMeses, patrimonioInicialSimulacao, rendaBase, despesaBase, taxaMensal, ativos, dataRef);
             var simCons = SimularCenario(config.HorizonteMeses, patrimonioInicialSimulacao, rendaConservadora, despesaConservadora, taxaMensal * 0.85m, ativos, dataRef);
             var simOtim = SimularCenario(config.HorizonteMeses, patrimonioInicialSimulacao, rendaOtimista, despesaOtimista, taxaMensal * 1.15m, ativos, dataRef);
+            var simUltMes = SimularCenario(config.HorizonteMeses, patrimonioInicialSimulacao, rendaUltimoMes, despesaUltimoMes, taxaMensal, ativos, dataRef);
 
             var serieMensal = new List<PontoProjecaoMensalDto>(config.HorizonteMeses + 1)
             {
@@ -228,9 +246,11 @@ namespace GestorContas.Web.Services.Projecao
                     PatrimonioBase = Math.Round(patrimonioInicialSimulacao, 2),
                     PatrimonioConservador = Math.Round(patrimonioInicialSimulacao, 2),
                     PatrimonioOtimista = Math.Round(patrimonioInicialSimulacao, 2),
+                    PatrimonioUltimoMes = Math.Round(patrimonioInicialSimulacao, 2),
                     FluxoLivreBase = Math.Round(rendaBase - despesaBase, 2),
                     FluxoLivreConservador = Math.Round(rendaConservadora - despesaConservadora, 2),
-                    FluxoLivreOtimista = Math.Round(rendaOtimista - despesaOtimista, 2)
+                    FluxoLivreOtimista = Math.Round(rendaOtimista - despesaOtimista, 2),
+                    FluxoLivreUltimoMes = Math.Round(rendaUltimoMes - despesaUltimoMes, 2)
                 }
             };
 
@@ -240,6 +260,7 @@ namespace GestorContas.Web.Services.Projecao
                 var b = simBase.Pontos[t - 1];
                 var c = simCons.Pontos[t - 1];
                 var o = simOtim.Pontos[t - 1];
+                var u = simUltMes.Pontos[t - 1];
 
                 serieMensal.Add(new PontoProjecaoMensalDto
                 {
@@ -248,9 +269,11 @@ namespace GestorContas.Web.Services.Projecao
                     PatrimonioBase = b.Patrimonio,
                     PatrimonioConservador = c.Patrimonio,
                     PatrimonioOtimista = o.Patrimonio,
+                    PatrimonioUltimoMes = u.Patrimonio,
                     FluxoLivreBase = b.FluxoLivre,
                     FluxoLivreConservador = c.FluxoLivre,
                     FluxoLivreOtimista = o.FluxoLivre,
+                    FluxoLivreUltimoMes = u.FluxoLivre,
                     MarcosNoMes = b.Marcos.Any() ? string.Join(" • ", b.Marcos) : null
                 });
             }
@@ -267,6 +290,7 @@ namespace GestorContas.Web.Services.Projecao
                 var sliceB = simBase.Pontos.Skip(idxIni).Take(idxFim - idxIni + 1).ToList();
                 var sliceC = simCons.Pontos.Skip(idxIni).Take(idxFim - idxIni + 1).ToList();
                 var sliceO = simOtim.Pontos.Skip(idxIni).Take(idxFim - idxIni + 1).ToList();
+                var sliceU = simUltMes.Pontos.Skip(idxIni).Take(idxFim - idxIni + 1).ToList();
 
                 resumoAnual.Add(new ResumoAnualProjecaoDto
                 {
@@ -278,6 +302,7 @@ namespace GestorContas.Web.Services.Projecao
                     PatrimonioFimAnoBase = sliceB.Last().Patrimonio,
                     PatrimonioFimAnoConservador = sliceC.Last().Patrimonio,
                     PatrimonioFimAnoOtimista = sliceO.Last().Patrimonio,
+                    PatrimonioFimAnoUltimoMes = sliceU.Last().Patrimonio,
                     ConquistasNoAno = sliceB.SelectMany(x => x.Marcos).Distinct().ToList()
                 });
             }
@@ -398,6 +423,10 @@ namespace GestorContas.Web.Services.Projecao
                 PatrimonioFinalBase = serieMensal.Last().PatrimonioBase,
                 PatrimonioFinalConservador = serieMensal.Last().PatrimonioConservador,
                 PatrimonioFinalOtimista = serieMensal.Last().PatrimonioOtimista,
+                UltimoMesCompetenciaLabel = ultimoMesRef.Label,
+                RendaUltimoMes = rendaUltimoMes,
+                DespesaUltimoMes = despesaUltimoMes,
+                PatrimonioFinalUltimoMes = serieMensal.Last().PatrimonioUltimoMes,
                 SerieMensal = serieMensal,
                 ResumoAnual = resumoAnual
             };

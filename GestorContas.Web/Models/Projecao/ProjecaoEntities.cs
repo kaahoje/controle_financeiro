@@ -17,7 +17,10 @@ namespace GestorContas.Web.Models.Projecao
         MediaCiclo12Meses = 4,
 
         [Display(Name = "Valor Manual Definido")]
-        Manual = 5
+        Manual = 5,
+
+        [Display(Name = "Último Mês Realizado")]
+        UltimoMesRealizado = 6
     }
 
     public enum EstrategiaProjecaoDespesa
@@ -32,7 +35,10 @@ namespace GestorContas.Web.Models.Projecao
         Percentil75_6Meses = 3,
 
         [Display(Name = "Valor Manual Definido")]
-        Manual = 4
+        Manual = 4,
+
+        [Display(Name = "Último Mês Realizado")]
+        UltimoMesRealizado = 5
     }
 
     public enum TipoElementoFuturo
