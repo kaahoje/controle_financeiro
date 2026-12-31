@@ -976,6 +976,13 @@ namespace GestorContas.Web.Services.Mei
                 var relM = relatorios.FirstOrDefault(r => r.Mes == m);
                 var dasM = dasList.FirstOrDefault(d => d.MesCompetencia == m);
 
+                var srvSemNotaM = relM != null
+                    ? relM.ServicosSemNota
+                    : prefM.Where(p => !p.NotaFiscalEmitida && string.IsNullOrWhiteSpace(p.ArquivoNotaFiscal)).Sum(p => p.Valor ?? 0m);
+                var srvComNotaM = relM != null
+                    ? relM.ServicosComNota
+                    : prefM.Where(p => p.NotaFiscalEmitida || !string.IsNullOrWhiteSpace(p.ArquivoNotaFiscal)).Sum(p => p.Valor ?? 0m);
+
                 if (relM != null && relM.TotalGeral > 0)
                 {
                     totalConsolidado += relM.TotalGeral;
@@ -993,8 +1000,10 @@ namespace GestorContas.Web.Services.Mei
                     Mes = m,
                     NomeMes = PtBr.TextInfo.ToTitleCase(new DateTime(ano, m, 1).ToString("MMMM", PtBr)),
                     RecebimentosPrefeiturasMei = somaPrefM,
-                    QtdNotasEmitidas = prefM.Count(p => p.NotaFiscalEmitida),
+                    QtdNotasEmitidas = prefM.Count(p => p.NotaFiscalEmitida || !string.IsNullOrWhiteSpace(p.ArquivoNotaFiscal)),
                     QtdRecebimentosMei = prefM.Count,
+                    ServicosSemNota = srvSemNotaM,
+                    ServicosComNota = srvComNotaM,
                     TotalRelatorioMensal = relM?.TotalGeral,
                     StatusRelatorio = relM?.Status,
                     DespesasComprovadas = relM?.TotalDespesasComprovadasMes ?? 0m,
@@ -1015,6 +1024,8 @@ namespace GestorContas.Web.Services.Mei
                 LimiteAnualAplicavel = CalcularLimiteAnualAplicavel(config, ano),
                 TotalPrefeiturasAno = prefeituras.Sum(p => p.Valor ?? 0m),
                 TotalRelatoriosAno = relatorios.Sum(r => r.TotalGeral),
+                TotalServicosSemNotaAno = linhas.Sum(l => l.ServicosSemNota),
+                TotalServicosComNotaAno = linhas.Sum(l => l.ServicosComNota),
                 TotalConsolidadoTeto = totalConsolidado,
                 TotalDespesasAno = totalDespesas,
                 TotalDasPagoAno = dasList.Where(d => d.Pago).Sum(d => d.ValorTotal),

@@ -54,25 +54,26 @@
         </div>
     </div>
 
-    <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+    <div class="table-responsive" style="max-height: 430px; overflow-y: auto;">
         <table class="table table-sm table-hover align-middle mb-0">
             <thead class="table-dark sticky-top">
                 <tr>
                     <th>Mês</th>
-                    <th class="text-end">Prefeituras (MEI)</th>
                     <th class="text-center">NFS-e</th>
-                    <th class="text-end">Relatório Anexo X</th>
-                    <th class="text-center">Status Relat.</th>
-                    <th class="text-end">Despesas</th>
-                    <th class="text-center">DAS-MEI</th>
+                    <th class="text-end">VII – s/ Nota</th>
+                    <th class="text-end">VIII – c/ NFS-e</th>
+                    <th class="text-end">X – Total Anexo X</th>
+                    <th class="text-end">Despesas PJ</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-center">Anexo X</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var l in Model.Meses)
                 {
+                    var totalLinha = l.TotalRelatorioMensal ?? l.RecebimentosPrefeiturasMei;
                     <tr>
                         <td class="fw-semibold">@l.NomeMes</td>
-                        <td class="text-end">@l.RecebimentosPrefeiturasMei.ToString("C")</td>
                         <td class="text-center">
                             @if (l.QtdRecebimentosMei > 0)
                             {
@@ -85,8 +86,17 @@
                                 <span class="text-muted">-</span>
                             }
                         </td>
-                        <td class="text-end fw-bold">
-                            @(l.TotalRelatorioMensal.HasValue ? l.TotalRelatorioMensal.Value.ToString("C") : "-")
+                        <td class="text-end @(l.ServicosSemNota > 0 ? "text-warning-emphasis fw-semibold" : "text-muted")">
+                            @l.ServicosSemNota.ToString("C")
+                        </td>
+                        <td class="text-end @(l.ServicosComNota > 0 ? "text-success fw-semibold" : "text-muted")">
+                            @l.ServicosComNota.ToString("C")
+                        </td>
+                        <td class="text-end fw-bold text-primary">
+                            @totalLinha.ToString("C")
+                        </td>
+                        <td class="text-end @(l.DespesasComprovadas > 0 ? "text-danger" : "text-muted")">
+                            @l.DespesasComprovadas.ToString("C")
                         </td>
                         <td class="text-center">
                             @if (l.StatusRelatorio == StatusRelatorioMei.ConcluidoAssinado)
@@ -99,33 +109,36 @@
                             }
                             else
                             {
-                                <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2"
-                                        onclick="abrirModal('/Mei/RelatorioMei?mes=@l.Mes&ano=@Model.Ano', 'Relatório Mensal - @l.NomeMes/@Model.Ano', 'modal-xl')">
-                                    Preencher
-                                </button>
+                                <span class="badge bg-secondary-subtle text-dark border">Pendente</span>
                             }
                         </td>
-                        <td class="text-end">@l.DespesasComprovadas.ToString("C")</td>
-                        <td class="text-center">
-                            @if (l.DasPago == true)
-                            {
-                                <span class="badge bg-success">Pago (@(l.ValorDas?.ToString("C")))</span>
-                            }
-                            else if (l.DasPago == false)
-                            {
-                                <span class="badge bg-danger">Em aberto</span>
-                            }
-                            else
-                            {
-                                <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2"
-                                        onclick="abrirModal('/Mei/DasMei?mesCompetencia=@l.Mes&anoCompetencia=@Model.Ano', 'DAS-MEI @l.Mes.ToString("D2")/@Model.Ano', 'modal-lg')">
-                                    Lançar
+                        <td class="text-center text-nowrap">
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-outline-primary py-0 px-2"
+                                        title="Abrir Relatório Anexo X de @l.NomeMes/@Model.Ano"
+                                        onclick="abrirModal('/Mei/RelatorioMei?mes=@l.Mes&ano=@Model.Ano', 'Relatório Mensal (Anexo X) - @l.NomeMes/@Model.Ano', 'modal-xl')">
+                                    <i class="bi bi-folder2-open me-1"></i>Abrir
                                 </button>
-                            }
+                                <button type="button" class="btn btn-outline-dark py-0 px-2"
+                                        title="Imprimir Anexo X de @l.NomeMes/@Model.Ano diretamente"
+                                        onclick="imprimirRelatorioDireto('/Mei/ImprimirRelatorioMei?mes=@l.Mes&ano=@Model.Ano')">
+                                    <i class="bi bi-printer"></i>
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 }
             </tbody>
+            <tfoot class="table-light fw-bold">
+                <tr>
+                    <td colspan="2" class="text-end">Total Anual (@Model.Ano):</td>
+                    <td class="text-end text-warning-emphasis">@Model.TotalServicosSemNotaAno.ToString("C")</td>
+                    <td class="text-end text-success">@Model.TotalServicosComNotaAno.ToString("C")</td>
+                    <td class="text-end text-primary">@Model.TotalConsolidadoTeto.ToString("C")</td>
+                    <td class="text-end text-danger">@Model.TotalDespesasAno.ToString("C")</td>
+                    <td colspan="2"></td>
+                </tr>
+            </tfoot>
         </table>
     </div>
 </div>

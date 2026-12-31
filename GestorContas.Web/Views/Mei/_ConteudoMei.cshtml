@@ -307,9 +307,10 @@
                                data-tamanho="modal-xl">
                                 Preencher
                             </a>
-                            <a href="/Mei/ImprimirRelatorioMei?mes=@Model.MesCalendario&ano=@Model.AnoCalendario" target="_blank" class="btn btn-sm btn-outline-dark">
+                            <button type="button" class="btn btn-sm btn-outline-dark" title="Imprimir Anexo X diretamente"
+                                    onclick="imprimirRelatorioDireto('/Mei/ImprimirRelatorioMei?mes=@Model.MesCalendario&ano=@Model.AnoCalendario')">
                                 <i class="bi bi-printer"></i>
-                            </a>
+                            </button>
                         </div>
                     </div>
                 </div>

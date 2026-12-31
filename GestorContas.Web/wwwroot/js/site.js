@@ -168,6 +168,40 @@ $(document).ready(function () {
         $('#iframeVisualizarNf').attr('src', 'about:blank');
     });
 
+    // Impressão direta de relatórios (Anexo X) via iframe oculto, sem abrir nova aba/janela
+    window.imprimirRelatorioDireto = function (url) {
+        if (!url) return;
+        const iframeId = 'iframeImpressaoDiretaMei';
+        const antigo = document.getElementById(iframeId);
+        if (antigo) antigo.remove();
+
+        const iframe = document.createElement('iframe');
+        iframe.id = iframeId;
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        iframe.style.visibility = 'hidden';
+
+        iframe.onload = function () {
+            try {
+                const win = iframe.contentWindow;
+                if (win) {
+                    win.focus();
+                    win.print();
+                }
+            } catch (err) {
+                console.error('Erro na impressão direta:', err);
+                showToast('Não foi possível iniciar a impressão direta.', 'Erro', 'danger');
+            }
+        };
+
+        iframe.src = url;
+        document.body.appendChild(iframe);
+    };
+
     $(document).on('submit', '.form-ajax-replicate', function (e) {
         e.preventDefault();
         const form = $(this);

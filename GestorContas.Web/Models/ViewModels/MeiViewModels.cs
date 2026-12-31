@@ -175,6 +175,8 @@ namespace GestorContas.Web.Models.ViewModels
         public decimal LimiteAnualAplicavel { get; set; }
         public decimal TotalPrefeiturasAno { get; set; }
         public decimal TotalRelatoriosAno { get; set; }
+        public decimal TotalServicosSemNotaAno { get; set; }
+        public decimal TotalServicosComNotaAno { get; set; }
         public decimal TotalConsolidadoTeto { get; set; }
         public decimal TotalDespesasAno { get; set; }
         public decimal TotalDasPagoAno { get; set; }
@@ -192,6 +194,8 @@ namespace GestorContas.Web.Models.ViewModels
         public decimal RecebimentosPrefeiturasMei { get; set; }
         public int QtdNotasEmitidas { get; set; }
         public int QtdRecebimentosMei { get; set; }
+        public decimal ServicosSemNota { get; set; }
+        public decimal ServicosComNota { get; set; }
         public decimal? TotalRelatorioMensal { get; set; }
         public StatusRelatorioMei? StatusRelatorio { get; set; }
         public decimal DespesasComprovadas { get; set; }

@@ -30,9 +30,9 @@
             <button type="button" class="btn btn-sm btn-outline-primary" onclick="trocarCompetenciaRelatorioMei()">
                 <i class="bi bi-arrow-repeat"></i> Carregar
             </button>
-            <a href="/Mei/ImprimirRelatorioMei?mes=@Model.Relatorio.Mes&ano=@Model.Relatorio.Ano" target="_blank" class="btn btn-sm btn-outline-dark">
+            <button type="button" class="btn btn-sm btn-outline-dark" onclick="imprimirRelatorioDireto('/Mei/ImprimirRelatorioMei?mes=@Model.Relatorio.Mes&ano=@Model.Relatorio.Ano')">
                 <i class="bi bi-printer me-1"></i> Imprimir Anexo X
-            </a>
+            </button>
         </div>
     </div>
 
@@ -247,9 +247,9 @@
 
         <hr class="my-3" />
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <a href="/Mei/ImprimirRelatorioMei?mes=@Model.Relatorio.Mes&ano=@Model.Relatorio.Ano" target="_blank" class="btn btn-outline-dark">
-                <i class="bi bi-printer me-1"></i> Visualizar Impressão Oficial
-            </a>
+            <button type="button" class="btn btn-outline-dark" onclick="imprimirRelatorioDireto('/Mei/ImprimirRelatorioMei?mes=@Model.Relatorio.Mes&ano=@Model.Relatorio.Ano')">
+                <i class="bi bi-printer me-1"></i> Imprimir Anexo X
+            </button>
             <div class="d-flex gap-2">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                 <button type="submit" class="btn btn-outline-primary" onclick="$('#relMeiConcluirFlag').val('false')">
