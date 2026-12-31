@@ -194,9 +194,14 @@
 
                             <!-- Aba 2: Conciliados -->
                             <div class="tab-pane fade" id="pane-conciliados" role="tabpanel">
-                                <div class="alert alert-success d-flex align-items-center py-2 px-3 mb-3">
-                                    <i class="bi bi-check-circle-fill me-2 fs-5"></i>
-                                    <span>Estes lançamentos foram <strong>confirmados e conciliados</strong> (existem tanto no extrato bancário quanto no sistema com mesma data e valor).</span>
+                                <div class="alert alert-success d-flex justify-content-between align-items-center py-2 px-3 mb-3 flex-wrap gap-2">
+                                    <div class="d-flex align-items-center">
+                                        <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+                                        <span>Estes lançamentos foram <strong>confirmados e conciliados</strong> (existem tanto no extrato bancário quanto no sistema com mesma data e valor).</span>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-primary d-none" id="btn-comp-vincular-ofx">
+                                        <i class="bi bi-patch-check me-1"></i>Vincular Identificadores OFX
+                                    </button>
                                 </div>
 
                                 <div class="table-responsive" style="max-height: 380px; overflow-y: auto;">
@@ -501,6 +506,7 @@
             try {
                 const blocks = text.split(/<STMTTRN\s*>/i);
                 const lancamentos = [];
+                const seenKeys = {};
 
                 for (let i = 1; i < blocks.length; i++) {
                     const block = blocks[i].split(/<\/STMTTRN\s*>/i)[0];
@@ -508,6 +514,7 @@
                     const dtposted = getTagValue(block, 'DTPOSTED');
                     const trnamt = getTagValue(block, 'TRNAMT');
                     const memo = getTagValue(block, 'MEMO') || getTagValue(block, 'NAME') || 'Sem descrição';
+                    const fitIdRaw = getTagValue(block, 'FITID') || getTagValue(block, 'REFNUM') || getTagValue(block, 'CHECKNUM') || 'OFX-SEM-FITID';
 
                     if (!dtposted || !trnamt) continue;
 
@@ -524,12 +531,20 @@
                     if (isNaN(valor)) continue;
 
                     const tipo = (valor < 0 || (trntype && trntype.toUpperCase() === 'DEBIT')) ? 2 : 1;
+                    const valorAbs = Math.abs(valor);
+                    const memoBrutoNorm = (memo || 'Sem descrição').replace(/\s+/g, ' ').trim();
+                    const baseKey = `${fitIdRaw}|${dataIso}|${tipo}|${valorAbs.toFixed(2)}|${memoBrutoNorm}`;
+                    const occ = (seenKeys[baseKey] || 0) + 1;
+                    seenKeys[baseKey] = occ;
+                    const chaveOfx = `${baseKey}|#${occ}`;
 
                     lancamentos.push({
                         data: dataIso,
                         descricao: higienizarDescricaoExtrato(memo),
-                        valor: Math.abs(valor),
-                        tipo: tipo
+                        valor: valorAbs,
+                        tipo: tipo,
+                        fitIdOfx: fitIdRaw,
+                        chaveOfx: chaveOfx
                     });
                 }
 
@@ -577,7 +592,9 @@
                     Data: l.data,
                     Valor: l.valor,
                     Tipo: l.tipo,
-                    Descricao: l.descricao
+                    Descricao: l.descricao,
+                    FitIdOfx: l.fitIdOfx || null,
+                    ChaveOfx: l.chaveOfx || null
                 }));
 
                 const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
@@ -629,6 +646,8 @@
                 data.apenasExtrato.forEach(item => {
                     const dateVal = item.data ? String(item.data).split('T')[0] : '';
                     const row = document.createElement('tr');
+                    row.dataset.fitidOfx = item.fitIdOfx || '';
+                    row.dataset.chaveOfx = item.chaveOfx || '';
                     row.innerHTML = `
                         <td class="text-center"><input type="checkbox" class="form-check-input chk-comp-item" checked tabindex="-1"></td>
                         <td><input type="date" class="form-control form-control-sm item-data bg-light" value="${dateVal}" readonly tabindex="-1"></td>
@@ -656,6 +675,44 @@
             }
 
             // Render Table 2: Conciliados
+            const btnCompVincular = document.getElementById('btn-comp-vincular-ofx');
+            const elegiveisComp = data.conciliados.filter(c => c.podeVincularOfx && c.sistema && c.sistema.id && c.extrato && c.extrato.chaveOfx);
+            if (btnCompVincular) {
+                if (elegiveisComp.length > 0) {
+                    btnCompVincular.classList.remove('d-none');
+                    btnCompVincular.innerHTML = `<i class="bi bi-patch-check me-1"></i>Vincular Identificadores OFX aos Conciliados (${elegiveisComp.length})`;
+                    btnCompVincular.onclick = async () => {
+                        btnCompVincular.disabled = true;
+                        try {
+                            const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+                            const payload = elegiveisComp.map(c => ({
+                                LancamentoId: c.sistema.id,
+                                FitIdOfx: c.extrato.fitIdOfx,
+                                ChaveOfx: c.extrato.chaveOfx
+                            }));
+                            const resp = await fetch('@Url.Action("VincularIdentificadoresOfx", "Lancamentos")', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'RequestVerificationToken': tokenInput ? tokenInput.value : ''
+                                },
+                                body: JSON.stringify(payload)
+                            });
+                            const resJson = await resp.json();
+                            if (resJson.success) {
+                                Swal.fire('Sucesso!', resJson.message, 'success').then(() => executarComparacao());
+                            } else {
+                                Swal.fire('Erro', resJson.message || 'Falha ao vincular OFX.', 'error');
+                            }
+                        } finally {
+                            btnCompVincular.disabled = false;
+                        }
+                    };
+                } else {
+                    btnCompVincular.classList.add('d-none');
+                }
+            }
+
             const tbodyConciliados = document.getElementById('tbody-conciliados');
             tbodyConciliados.innerHTML = '';
             if (data.conciliados.length === 0) {
@@ -665,10 +722,13 @@
                     const partsData = c.extrato.data.split('-');
                     const formatData = `${partsData[2]}/${partsData[1]}/${partsData[0]}`;
                     const row = document.createElement('tr');
+                    const ofxBadge = c.sistema.possuiOfx
+                        ? '<span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle ms-1" title="Autenticado via OFX">OFX</span>'
+                        : '';
                     row.innerHTML = `
                         <td><span class="badge bg-light text-dark border">${formatData}</span></td>
                         <td><span class="fw-semibold">${c.extrato.descricao}</span></td>
-                        <td><span class="text-secondary">${c.sistema.descricao}</span></td>
+                        <td><span class="text-secondary">${c.sistema.descricao}</span>${ofxBadge}</td>
                         <td class="fw-bold ${c.extrato.tipo === 1 ? 'text-success' : 'text-danger'}">R$ ${c.extrato.valor.toFixed(2)}</td>
                         <td>${c.extrato.tipo === 1 ? '<span class="badge bg-success">Entrada</span>' : '<span class="badge bg-danger">Saída</span>'}</td>
                         <td><span class="badge bg-info">${c.sistema.categoriaNome}</span></td>
@@ -750,7 +810,9 @@
                         Valor: parseFloat(row.querySelector('.item-valor').value),
                         Tipo: parseInt(row.querySelector('.item-tipo').value),
                         CategoriaId: parseInt(row.querySelector('.item-categoria').value),
-                        ContaId: contaId
+                        ContaId: contaId,
+                        FitIdOfx: row.dataset.fitidOfx || null,
+                        ChaveOfx: row.dataset.chaveOfx || null
                     });
                 }
             });

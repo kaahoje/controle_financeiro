@@ -201,6 +201,7 @@
                     <h5 class="card-title fw-bold text-dark mb-0 d-flex align-items-center">
                         <i class="bi bi-exclamation-triangle-fill text-warning me-2"></i> 3. Registros Duplicados na Base (@Model.DuplicadosSuspeitos.Count)
                     </h5>
+                    <small class="text-muted d-block mt-1">Transações autenticadas com identificadores distintos do OFX não são apontadas como duplicidade.</small>
                 </div>
                 <div class="card-body p-0">
                     @if (!Model.DuplicadosSuspeitos.Any())

@@ -11,12 +11,15 @@ namespace GestorContas.Web.Services.Conciliacao.Dtos
         public decimal Valor { get; set; }
         public TipoLancamento Tipo { get; set; }
         public string Descricao { get; set; } = string.Empty;
+        public string? FitIdOfx { get; set; }
+        public string? ChaveOfx { get; set; }
     }
 
     public class ItemConciliadoDto
     {
         public ItemExtratoDto Extrato { get; set; } = new();
         public ItemSistemaDto Sistema { get; set; } = new();
+        public bool PodeVincularOfx { get; set; }
     }
 
     public class ItemSistemaDto
@@ -27,6 +30,8 @@ namespace GestorContas.Web.Services.Conciliacao.Dtos
         public decimal Valor { get; set; }
         public TipoLancamento Tipo { get; set; }
         public string CategoriaNome { get; set; } = string.Empty;
+        public string? FitIdOfx { get; set; }
+        public bool PossuiOfx => !string.IsNullOrWhiteSpace(FitIdOfx);
     }
 
     public class ResultadoConciliacaoDto
@@ -46,6 +51,7 @@ namespace GestorContas.Web.Services.Conciliacao.Dtos
         public int? CategoriaIdSugerida { get; set; }
         public string? CategoriaNomeSugerida { get; set; }
         public TipoLancamento? TipoSugerido { get; set; }
+        public bool PodeVincularOfx { get; set; }
     }
 
     public class SugestaoDescricaoDto

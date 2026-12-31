@@ -112,33 +112,9 @@ namespace GestorContas.Web.Services.Diagnostico
                 DesbalancoTransferencias = totalTransfEntrada - totalTransfSaida
             };
 
-            // 3. Detecção de Duplicados Suspeitos na Base
-            var gruposDuplicados = todosLancamentos
-                .GroupBy(l => new { l.Data.Date, l.Valor, l.Tipo, l.ContaId })
-                .Where(g => g.Count() > 1)
-                .ToList();
-
-            foreach (var g in gruposDuplicados)
-            {
-                var contaNome = g.First().Conta?.Nome ?? "N/A";
-                var qtd = g.Count();
-                var valorUnitario = g.Key.Valor;
-                // Excesso = (Qtd - 1) * Valor (o quanto duplicados inflacionaram)
-                var impacto = (qtd - 1) * valorUnitario;
-
-                diagnostico.DuplicadosSuspeitos.Add(new DiagnosticoDuplicadoDto
-                {
-                    Data = g.Key.Date,
-                    Valor = valorUnitario,
-                    Tipo = g.Key.Tipo == TipoLancamento.Entrada ? "Entrada" : "Saída",
-                    ContaNome = contaNome,
-                    QuantidadeDuplicados = qtd,
-                    ImpactoFinanceiro = impacto,
-                    LancamentosIds = g.Select(x => x.Id).ToList(),
-                    Descricoes = g.Select(x => x.Descricao).Distinct().ToList()
-                });
-            }
-
+            // 3. Detecção de Duplicados Suspeitos na Base (considerando autenticidade OFX)
+            var analiseDuplicados = VerificadorDuplicidadeHelper.AnalisarDuplicidadesNaBase(todosLancamentos);
+            diagnostico.DuplicadosSuspeitos = analiseDuplicados.GruposSuspeitos;
             diagnostico.ResumoGeral.TotalDuplicadosIdentificados = diagnostico.DuplicadosSuspeitos.Sum(x => x.QuantidadeDuplicados - 1);
             diagnostico.ResumoGeral.ValorTotalDuplicados = diagnostico.DuplicadosSuspeitos.Sum(x => x.ImpactoFinanceiro);
 

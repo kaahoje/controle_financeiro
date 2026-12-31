@@ -183,12 +183,7 @@
                                 @{
                                     DateTime? ultimaData = null;
                                     bool agrupar = ViewBag.AgruparPorData ?? false;
-                                    var lancamentosDuplicados = Model
-                                        .GroupBy(x => new { x.Data.Date, x.Valor, x.Tipo, x.ContaId })
-                                        .Where(g => g.Count() > 1)
-                                        .SelectMany(g => g)
-                                        .Select(x => x.Id)
-                                        .ToHashSet();
+                                    var lancamentosDuplicados = GestorContas.Web.Services.Conciliacao.VerificadorDuplicidadeHelper.ObterIdsDuplicadosSuspeitos(Model);
                                 }
                                 @foreach (var item in Model)
                                 {
@@ -224,6 +219,10 @@
                                         </td>
                                         <td class="fw-semibold">
                                             @item.Descricao
+                                            @if (!string.IsNullOrWhiteSpace(item.FitIdOfx))
+                                            {
+                                                <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle ms-1" title="Autenticado pelo extrato OFX (FITID: @item.FitIdOfx)"><i class="bi bi-patch-check-fill"></i> OFX</span>
+                                            }
                                             @if (lancamentosDuplicados.Contains(item.Id))
                                             {
                                                 <span class="badge bg-warning text-dark ms-1" title="Existe outro lançamento idêntico no mesmo dia (mesmo valor, tipo e conta)"><i class="bi bi-exclamation-triangle-fill"></i> Duplicado</span>

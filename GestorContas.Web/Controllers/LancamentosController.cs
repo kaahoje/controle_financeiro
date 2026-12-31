@@ -219,7 +219,19 @@ namespace GestorContas.Web.Controllers
             {
                 try
                 {
-                    _context.Update(lancamento);
+                    var existente = await _context.Lancamentos.FindAsync(id);
+                    if (existente == null)
+                        return NotFound();
+
+                    existente.Descricao = lancamento.Descricao;
+                    existente.Valor = lancamento.Valor;
+                    existente.Tipo = lancamento.Tipo;
+                    existente.Data = lancamento.Data;
+                    existente.CategoriaId = lancamento.CategoriaId;
+                    existente.ContaId = lancamento.ContaId;
+                    existente.EhRetiradaLucro = lancamento.EhRetiradaLucro;
+                    existente.EhReembolsoTerceiros = lancamento.EhReembolsoTerceiros;
+
                     await _context.SaveChangesAsync();
                     TempData["MensagemSucesso"] = "Lançamento atualizado com sucesso!";
                 }
@@ -491,7 +503,10 @@ namespace GestorContas.Web.Controllers
             {
                 Data = l.Data,
                 Valor = l.Valor,
-                Tipo = (TipoLancamento)l.Tipo
+                Tipo = (TipoLancamento)l.Tipo,
+                Descricao = l.Descricao ?? string.Empty,
+                FitIdOfx = l.FitIdOfx,
+                ChaveOfx = l.ChaveOfx
             }).ToList();
 
             var resultados = await _conciliacaoService.VerificarDuplicadosAsync(request.ContaId, itens);
@@ -524,19 +539,24 @@ namespace GestorContas.Web.Controllers
                 Data = l.Data,
                 Valor = l.Valor,
                 Tipo = (TipoLancamento)l.Tipo,
-                Descricao = l.Descricao
+                Descricao = l.Descricao ?? string.Empty,
+                FitIdOfx = l.FitIdOfx,
+                ChaveOfx = l.ChaveOfx
             }).ToList();
 
             var resultado = await _conciliacaoService.ProcessarComparacaoExtratoAsync(request.ContaId, itens);
 
             var conciliadosJson = resultado.Conciliados.Select(c => new
             {
+                podeVincularOfx = c.PodeVincularOfx,
                 extrato = new
                 {
                     data = c.Extrato.Data.ToString("yyyy-MM-dd"),
                     descricao = c.Extrato.Descricao,
                     valor = c.Extrato.Valor,
-                    tipo = (int)c.Extrato.Tipo
+                    tipo = (int)c.Extrato.Tipo,
+                    fitIdOfx = c.Extrato.FitIdOfx,
+                    chaveOfx = c.Extrato.ChaveOfx
                 },
                 sistema = new
                 {
@@ -545,7 +565,9 @@ namespace GestorContas.Web.Controllers
                     descricao = c.Sistema.Descricao,
                     valor = c.Sistema.Valor,
                     tipo = (int)c.Sistema.Tipo,
-                    categoriaNome = c.Sistema.CategoriaNome
+                    categoriaNome = c.Sistema.CategoriaNome,
+                    fitIdOfx = c.Sistema.FitIdOfx,
+                    possuiOfx = c.Sistema.PossuiOfx
                 }
             }).ToList();
 
@@ -554,7 +576,9 @@ namespace GestorContas.Web.Controllers
                 data = e.Data.ToString("yyyy-MM-dd"),
                 descricao = e.Descricao,
                 valor = e.Valor,
-                tipo = (int)e.Tipo
+                tipo = (int)e.Tipo,
+                fitIdOfx = e.FitIdOfx,
+                chaveOfx = e.ChaveOfx
             }).ToList();
 
             var apenasSistemaJson = resultado.ApenasSistema.Select(s => new
@@ -564,7 +588,8 @@ namespace GestorContas.Web.Controllers
                 descricao = s.Descricao,
                 valor = s.Valor,
                 tipo = (int)s.Tipo,
-                categoriaNome = s.CategoriaNome
+                categoriaNome = s.CategoriaNome,
+                possuiOfx = s.PossuiOfx
             }).ToList();
 
             return Json(new
@@ -575,6 +600,47 @@ namespace GestorContas.Web.Controllers
                 apenasSistema = apenasSistemaJson,
                 totalExtrato = resultado.TotalExtrato,
                 totalSistemaNoPeriodo = resultado.TotalSistemaNoPeriodo
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> VincularIdentificadoresOfx([FromBody] List<VinculoOfxItemDto> itens)
+        {
+            if (itens == null || !itens.Any())
+                return Json(new { success = false, message = "Nenhum item selecionado para vincular." });
+
+            var ids = itens.Select(i => i.LancamentoId).Distinct().ToList();
+            var lancamentos = await _context.Lancamentos
+                .Where(l => ids.Contains(l.Id))
+                .ToListAsync();
+
+            var porId = lancamentos.ToDictionary(l => l.Id);
+            int vinculados = 0;
+
+            foreach (var item in itens)
+            {
+                if (!porId.TryGetValue(item.LancamentoId, out var l)) continue;
+                if (!string.IsNullOrWhiteSpace(l.ChaveOfx)) continue;
+                if (string.IsNullOrWhiteSpace(item.ChaveOfx) && string.IsNullOrWhiteSpace(item.FitIdOfx)) continue;
+
+                l.FitIdOfx = string.IsNullOrWhiteSpace(item.FitIdOfx)
+                    ? null
+                    : (item.FitIdOfx.Length > 150 ? item.FitIdOfx[..150] : item.FitIdOfx);
+                l.ChaveOfx = string.IsNullOrWhiteSpace(item.ChaveOfx)
+                    ? null
+                    : (item.ChaveOfx.Length > 400 ? item.ChaveOfx[..400] : item.ChaveOfx);
+                vinculados++;
+            }
+
+            if (vinculados > 0)
+                await _context.SaveChangesAsync();
+
+            return Json(new
+            {
+                success = true,
+                vinculados,
+                message = $"{vinculados} lançamento(s) autenticado(s) com o identificador do OFX!"
             });
         }
     }
@@ -590,6 +656,9 @@ namespace GestorContas.Web.Controllers
         public DateTime Data { get; set; }
         public decimal Valor { get; set; }
         public int Tipo { get; set; }
+        public string? Descricao { get; set; }
+        public string? FitIdOfx { get; set; }
+        public string? ChaveOfx { get; set; }
     }
 
     public class CompararExtratoRequest
@@ -604,6 +673,15 @@ namespace GestorContas.Web.Controllers
         public decimal Valor { get; set; }
         public int Tipo { get; set; }
         public string Descricao { get; set; } = string.Empty;
+        public string? FitIdOfx { get; set; }
+        public string? ChaveOfx { get; set; }
+    }
+
+    public class VinculoOfxItemDto
+    {
+        public int LancamentoId { get; set; }
+        public string? FitIdOfx { get; set; }
+        public string? ChaveOfx { get; set; }
     }
 }
 

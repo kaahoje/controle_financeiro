@@ -55,5 +55,13 @@ namespace GestorContas.Web.Models
 
         [Display(Name = "Reembolso / Repasse de Terceiros (Neutro na Renda)")]
         public bool EhReembolsoTerceiros { get; set; } = false;
+
+        [StringLength(150)]
+        [Display(Name = "Identificador OFX (FITID)")]
+        public string? FitIdOfx { get; set; }
+
+        [StringLength(400)]
+        [Display(Name = "Assinatura Única OFX")]
+        public string? ChaveOfx { get; set; }
     }
 }

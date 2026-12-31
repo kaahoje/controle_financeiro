@@ -80,6 +80,14 @@
                         </label>
                     </div>
                 </div>
+                @if (!string.IsNullOrWhiteSpace(Model.FitIdOfx))
+                {
+                    <div class="col-12">
+                        <div class="p-2 px-3 rounded bg-primary-subtle text-primary-emphasis small border border-primary-subtle">
+                            <i class="bi bi-patch-check-fill me-1"></i><strong>Autenticado via OFX:</strong> <span class="font-monospace">@Model.FitIdOfx</span>
+                        </div>
+                    </div>
+                }
             </div>
             <hr class="my-4">
             <div class="d-flex justify-content-end">
@@ -181,6 +189,14 @@ else
                                         </label>
                                     </div>
                                 </div>
+                                @if (!string.IsNullOrWhiteSpace(Model.FitIdOfx))
+                                {
+                                    <div class="col-12">
+                                        <div class="p-2 px-3 rounded bg-primary-subtle text-primary-emphasis small border border-primary-subtle">
+                                            <i class="bi bi-patch-check-fill me-1"></i><strong>Autenticado via OFX:</strong> <span class="font-monospace">@Model.FitIdOfx</span>
+                                        </div>
+                                    </div>
+                                }
                             </div>
                             <hr class="my-4">
                             <div class="d-flex justify-content-between">

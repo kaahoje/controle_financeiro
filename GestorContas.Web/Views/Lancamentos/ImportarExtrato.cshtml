@@ -73,6 +73,7 @@
                                     </div>
                                 </div>
                                 <span class="badge bg-info text-dark me-2" id="item-count">0 itens</span>
+                                <button type="button" class="btn btn-outline-primary btn-sm me-2 d-none" id="btn-vincular-ofx"><i class="bi bi-patch-check me-1"></i>Vincular OFX aos Já Lançados</button>
                                 <button type="button" class="btn btn-outline-danger btn-sm" id="btn-clear-all"><i class="bi bi-trash me-1"></i>Limpar Tudo</button>
                             </div>
                         </div>
@@ -405,6 +406,7 @@
                 // Split by STMTTRN allowing optional spaces
                 const blocks = text.split(/<STMTTRN\s*>/i);
                 const lancamentos = [];
+                const seenKeys = {};
 
                 console.log("OFX parser found blocks:", blocks.length - 1);
 
@@ -415,6 +417,7 @@
                     const dtposted = getTagValue(block, 'DTPOSTED');
                     const trnamt = getTagValue(block, 'TRNAMT');
                     const memo = getTagValue(block, 'MEMO') || getTagValue(block, 'NAME') || 'Sem descrição';
+                    const fitIdRaw = getTagValue(block, 'FITID') || getTagValue(block, 'REFNUM') || getTagValue(block, 'CHECKNUM') || 'OFX-SEM-FITID';
 
                     if (!dtposted || !trnamt) {
                         console.warn(`Block ${i} missing DTPOSTED or TRNAMT:`, { dtposted, trnamt, memo });
@@ -440,12 +443,20 @@
                     }
 
                     const tipo = (valor < 0 || (trntype && trntype.toUpperCase() === 'DEBIT')) ? 2 : 1;
+                    const valorAbs = Math.abs(valor);
+                    const memoBrutoNorm = (memo || 'Sem descrição').replace(/\s+/g, ' ').trim();
+                    const baseKey = `${fitIdRaw}|${dataIso}|${tipo}|${valorAbs.toFixed(2)}|${memoBrutoNorm}`;
+                    const occ = (seenKeys[baseKey] || 0) + 1;
+                    seenKeys[baseKey] = occ;
+                    const chaveOfx = `${baseKey}|#${occ}`;
 
                     lancamentos.push({
                         data: dataIso,
                         descricao: higienizarDescricaoExtrato(memo),
-                        valor: Math.abs(valor),
-                        tipo: tipo
+                        valor: valorAbs,
+                        tipo: tipo,
+                        fitIdOfx: fitIdRaw,
+                        chaveOfx: chaveOfx
                     });
                 }
 
@@ -506,7 +517,9 @@
                     Data: l.data,
                     Valor: l.valor,
                     Tipo: l.tipo,
-                    Descricao: l.descricao
+                    Descricao: l.descricao,
+                    FitIdOfx: l.fitIdOfx || null,
+                    ChaveOfx: l.chaveOfx || null
                 }));
 
                 const response = await fetch('@Url.Action("VerificarDuplicados", "Lancamentos")', {
@@ -525,10 +538,12 @@
                 if (result.success && result.resultados) {
                     const lancamentosComStatus = parsedLancamentos.map((l, idx) => ({
                         ...l,
-                        tipo: result.resultados[idx].tipo || l.tipo,
+                        tipo: result.resultados[idx].tipoSugerido || l.tipo,
                         status: result.resultados[idx].status,
+                        dbId: result.resultados[idx].dbId,
                         descricaoDb: result.resultados[idx].descricaoDb,
-                        categoriaIdSugerida: result.resultados[idx].categoriaIdSugerida
+                        categoriaIdSugerida: result.resultados[idx].categoriaIdSugerida,
+                        podeVincularOfx: result.resultados[idx].podeVincularOfx
                     }));
                     displayResults(lancamentosComStatus);
                 } else {
@@ -557,8 +572,48 @@
                 chkSelectAll.checked = lancamentos.some(l => l.status === 'novo');
             }
 
+            const btnVincular = document.getElementById('btn-vincular-ofx');
+            const elegiveisVinculo = lancamentos.filter(l => l.podeVincularOfx && l.dbId && l.chaveOfx);
+            if (btnVincular) {
+                if (elegiveisVinculo.length > 0) {
+                    btnVincular.classList.remove('d-none');
+                    btnVincular.innerHTML = `<i class="bi bi-patch-check me-1"></i>Vincular OFX aos Já Lançados (${elegiveisVinculo.length})`;
+                    btnVincular.onclick = async () => {
+                        btnVincular.disabled = true;
+                        try {
+                            const payload = elegiveisVinculo.map(x => ({
+                                LancamentoId: x.dbId,
+                                FitIdOfx: x.fitIdOfx,
+                                ChaveOfx: x.chaveOfx
+                            }));
+                            const resp = await fetch('@Url.Action("VincularIdentificadoresOfx", "Lancamentos")', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                                },
+                                body: JSON.stringify(payload)
+                            });
+                            const resJson = await resp.json();
+                            if (resJson.success) {
+                                Swal.fire('Sucesso!', resJson.message, 'success');
+                                verificarDuplicadosEDisplay();
+                            } else {
+                                Swal.fire('Erro', resJson.message || 'Falha ao vincular OFX.', 'error');
+                            }
+                        } finally {
+                            btnVincular.disabled = false;
+                        }
+                    };
+                } else {
+                    btnVincular.classList.add('d-none');
+                }
+            }
+
             lancamentos.forEach((l, index) => {
                 const row = document.createElement('tr');
+                row.dataset.fitidOfx = l.fitIdOfx || '';
+                row.dataset.chaveOfx = l.chaveOfx || '';
                 if (l.status === 'duplicado') {
                     row.classList.add('table-warning-bg');
                 }
@@ -726,7 +781,9 @@
                         CategoriaId: parseInt(row.querySelector('.item-categoria').value),
                         ContaId: contaId,
                         EhRetiradaLucro: Boolean(row.querySelector('.item-retirada-lucro')?.checked),
-                        EhReembolsoTerceiros: Boolean(row.querySelector('.item-reembolso-terceiros')?.checked)
+                        EhReembolsoTerceiros: Boolean(row.querySelector('.item-reembolso-terceiros')?.checked),
+                        FitIdOfx: row.dataset.fitidOfx || null,
+                        ChaveOfx: row.dataset.chaveOfx || null
                     });
                 }
             });

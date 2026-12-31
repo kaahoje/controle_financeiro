@@ -243,6 +243,18 @@ using (var scope = app.Services.CreateScope())
             context.Database.ExecuteSqlRaw("UPDATE Lancamentos SET EhReembolsoTerceiros = 1 WHERE Id IN (62, 71, 93, 191, 392, 400, 412, 415, 542, 543, 561, 571, 572, 604, 651, 687, 946, 947, 950, 968, 1013);");
         }
 
+        // Colunas FitIdOfx e ChaveOfx em Lancamentos (autenticidade OFX e eliminação de falsas duplicidades)
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT FitIdOfx, ChaveOfx FROM Lancamentos LIMIT 1;");
+        }
+        catch
+        {
+            try { context.Database.ExecuteSqlRaw("ALTER TABLE Lancamentos ADD COLUMN FitIdOfx TEXT NULL;"); } catch { }
+            try { context.Database.ExecuteSqlRaw("ALTER TABLE Lancamentos ADD COLUMN ChaveOfx TEXT NULL;"); } catch { }
+        }
+        context.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_Lancamentos_ContaId_ChaveOfx ON Lancamentos (ContaId, ChaveOfx);");
+
         // Controle de migrações únicas de dados (não sobrescreve edições manuais futuras do usuário)
         context.Database.ExecuteSqlRaw(@"
             CREATE TABLE IF NOT EXISTS AppDataMigrations (
