@@ -44,6 +44,11 @@
             <button type="button" class="btn btn-primary btn-sm shadow-sm px-3" onclick="abrirRelatorioMeiAtual()">
                 <i class="bi bi-file-earmark-spreadsheet me-1"></i> Relatório de Faturamento MEI
             </button>
+            <button type="button" class="btn btn-outline-primary btn-sm shadow-sm px-3"
+                    onclick="abrirModal('/Mei/ResumoAnualMei?ano=' + ($('#meiFiltroAno').val() || '@ViewBag.AnoSelecionado'), 'Relatório Anual (Anexo X) - ' + ($('#meiFiltroAno').val() || '@ViewBag.AnoSelecionado'), 'modal-xl')"
+                    title="Abrir Relatório Anual mês a mês (Anexo X) com impressão individual e em lote">
+                <i class="bi bi-calendar3-range me-1"></i> Relatório Anual (Anexo X)
+            </button>
             <button type="button" class="btn btn-outline-dark btn-sm shadow-sm px-3"
                     onclick="abrirModal('/Prefeituras/EmpacotadorNotas', 'Empacotador de Notas Fiscais (ZIP)', 'modal-xl')"
                     title="Filtrar e empacotar notas fiscais em ZIP">

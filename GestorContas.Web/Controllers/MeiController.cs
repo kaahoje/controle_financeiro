@@ -192,6 +192,31 @@ namespace GestorContas.Web.Controllers
             return View(vm);
         }
 
+        // GET: /Mei/ImprimirRelatoriosLote?ano=2026&meses=1,2,3
+        public async Task<IActionResult> ImprimirRelatoriosLote(int? ano, string? meses)
+        {
+            var anoRef = (ano.HasValue && ano.Value > 0) ? ano.Value : DateTime.Today.Year;
+            var listaMeses = string.IsNullOrWhiteSpace(meses)
+                ? Enumerable.Range(1, 12).ToList()
+                : meses.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(s => int.TryParse(s.Trim(), out var m) ? m : 0)
+                    .Where(m => m >= 1 && m <= 12)
+                    .Distinct()
+                    .OrderBy(m => m)
+                    .ToList();
+
+            if (!listaMeses.Any())
+                listaMeses = Enumerable.Range(1, 12).ToList();
+
+            var relatorios = new List<RelatorioMeiImprimirViewModel>();
+            foreach (var m in listaMeses)
+            {
+                relatorios.Add(await _meiService.ObterDadosImpressaoRelatorioAsync(m, anoRef));
+            }
+
+            return View("ImprimirRelatoriosLote", relatorios);
+        }
+
         // GET: /Mei/ResumoAnualMei?ano=2026
         public async Task<IActionResult> ResumoAnualMei(int? ano)
         {

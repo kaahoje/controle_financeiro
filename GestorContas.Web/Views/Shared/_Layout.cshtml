@@ -78,6 +78,11 @@
                     <span>Clientes &amp; Órgãos</span>
                 </a>
                 <a class="cf-nav-link" href="javascript:void(0)"
+                   onclick="abrirModal('/Mei/ResumoAnualMei?ano=@DateTime.Today.Year', 'Relatório Anual (Anexo X) - @DateTime.Today.Year', 'modal-xl')">
+                    <i class="bi bi-calendar3-range"></i>
+                    <span>Relatório Anual (Anexo X)</span>
+                </a>
+                <a class="cf-nav-link" href="javascript:void(0)"
                    onclick="abrirModal('/Prefeituras/EmpacotadorNotas', 'Empacotador de Notas Fiscais (ZIP)', 'modal-xl')">
                     <i class="bi bi-file-earmark-zip"></i>
                     <span>Empacotador de Notas</span>
@@ -146,6 +151,10 @@
                     </a>
                     <a class="cf-nav-link @(IsActive("Clientes") ? "active" : "")" asp-controller="Clientes" asp-action="Index">
                         <i class="bi bi-people"></i><span>Clientes &amp; Órgãos</span>
+                    </a>
+                    <a class="cf-nav-link" href="javascript:void(0)" data-bs-dismiss="offcanvas"
+                       onclick="abrirModal('/Mei/ResumoAnualMei?ano=@DateTime.Today.Year', 'Relatório Anual (Anexo X) - @DateTime.Today.Year', 'modal-xl')">
+                        <i class="bi bi-calendar3-range"></i><span>Relatório Anual (Anexo X)</span>
                     </a>
                     <a class="cf-nav-link" href="javascript:void(0)" data-bs-dismiss="offcanvas"
                        onclick="abrirModal('/Prefeituras/EmpacotadorNotas', 'Empacotador de Notas Fiscais (ZIP)', 'modal-xl')">

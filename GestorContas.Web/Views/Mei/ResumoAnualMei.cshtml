@@ -9,7 +9,7 @@
             </h5>
             <small class="text-muted">Consolidado mensal (Prefeituras x Relatório Anexo X x DAS Pago)</small>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
             <select id="resumoMeiAnoSel" class="form-select form-select-sm" style="width:auto;">
                 @for (int a = DateTime.Today.Year - 5; a <= DateTime.Today.Year + 1; a++)
                 {
@@ -17,6 +17,9 @@
                 }
             </select>
             <button type="button" class="btn btn-sm btn-outline-primary" onclick="trocarAnoResumoMei()">Carregar</button>
+            <button type="button" id="btnImprimirLoteAnexoX" class="btn btn-sm btn-dark" onclick="imprimirLoteAnexoX()" title="Imprimir todos os meses selecionados em uma única impressão">
+                <i class="bi bi-printer-fill me-1"></i> Imprimir em Lote (12)
+            </button>
             <button type="button" class="btn btn-sm btn-primary" onclick="abrirModal('/Mei/DeclaracaoAnualMei?anoCalendario=@Model.Ano', 'Declaração Anual DASN-SIMEI (@Model.Ano)', 'modal-xl')">
                 <i class="bi bi-send-check me-1"></i> Abrir DASN-SIMEI @Model.Ano
             </button>
@@ -58,6 +61,9 @@
         <table class="table table-sm table-hover align-middle mb-0">
             <thead class="table-dark sticky-top">
                 <tr>
+                    <th class="text-center" style="width: 34px;">
+                        <input type="checkbox" class="form-check-input" id="chkTodosLoteAnexoX" checked title="Selecionar/Desmarcar todos os meses para impressão em lote" />
+                    </th>
                     <th>Mês</th>
                     <th class="text-center">NFS-e</th>
                     <th class="text-end">VII – s/ Nota</th>
@@ -73,6 +79,9 @@
                 {
                     var totalLinha = l.TotalRelatorioMensal ?? l.RecebimentosPrefeiturasMei;
                     <tr>
+                        <td class="text-center">
+                            <input type="checkbox" class="form-check-input chk-lote-anexo" value="@l.Mes" checked />
+                        </td>
                         <td class="fw-semibold">@l.NomeMes</td>
                         <td class="text-center">
                             @if (l.QtdRecebimentosMei > 0)
@@ -131,7 +140,7 @@
             </tbody>
             <tfoot class="table-light fw-bold">
                 <tr>
-                    <td colspan="2" class="text-end">Total Anual (@Model.Ano):</td>
+                    <td colspan="3" class="text-end">Total Anual (@Model.Ano):</td>
                     <td class="text-end text-warning-emphasis">@Model.TotalServicosSemNotaAno.ToString("C")</td>
                     <td class="text-end text-success">@Model.TotalServicosComNotaAno.ToString("C")</td>
                     <td class="text-end text-primary">@Model.TotalConsolidadoTeto.ToString("C")</td>
@@ -144,8 +153,35 @@
 </div>
 
 <script>
+    function atualizarBtnLoteAnexoX() {
+        const $chks = $('.chk-lote-anexo');
+        const qtd = $chks.filter(':checked').length;
+        const $btn = $('#btnImprimirLoteAnexoX');
+        $btn.prop('disabled', qtd === 0);
+        $btn.html('<i class="bi bi-printer-fill me-1"></i> Imprimir em Lote (' + qtd + ')');
+        $('#chkTodosLoteAnexoX').prop('checked', $chks.length > 0 && qtd === $chks.length);
+    }
+
+    function imprimirLoteAnexoX() {
+        const meses = $('.chk-lote-anexo:checked').map(function () { return $(this).val(); }).get();
+        if (!meses.length) {
+            showToast('Selecione pelo menos um mês para impressão em lote.', 'Aviso', 'warning');
+            return;
+        }
+        imprimirRelatorioDireto('/Mei/ImprimirRelatoriosLote?ano=@Model.Ano&meses=' + meses.join(','));
+    }
+
     function trocarAnoResumoMei() {
         const a = $('#resumoMeiAnoSel').val();
-        abrirModal('/Mei/ResumoAnualMei?ano=' + a, 'Resumo Anual MEI - ' + a, 'modal-xl');
+        abrirModal('/Mei/ResumoAnualMei?ano=' + a, 'Relatório Anual (Anexo X) - ' + a, 'modal-xl');
     }
+
+    $(function () {
+        $('#chkTodosLoteAnexoX').on('change', function () {
+            $('.chk-lote-anexo').prop('checked', $(this).is(':checked'));
+            atualizarBtnLoteAnexoX();
+        });
+        $('.chk-lote-anexo').on('change', atualizarBtnLoteAnexoX);
+        atualizarBtnLoteAnexoX();
+    });
 </script>
