@@ -1,0 +1,882 @@
+@model GestorContas.Web.Models.ViewModels.ProjecaoFuturoViewModel
+@using GestorContas.Web.Models.Projecao
+@using System.Text.Json
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Projeção de Futuro & Objetivos";
+    var ptBr = new CultureInfo("pt-BR");
+    var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    var serieJson = JsonSerializer.Serialize(Model.SerieMensal, jsonOptions);
+    var cfg = Model.Configuracao;
+
+    var objetivos = Model.DiagnosticosObjetivos;
+    var outrosElementos = Model.Elementos.Where(e => e.Tipo != TipoElementoFuturo.ObjetivoAquisicao).ToList();
+}
+
+<style>
+    .proj-hero {
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f3a60 100%);
+        color: #fff;
+        border-radius: 1rem;
+        padding: 1.5rem;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+    }
+    .proj-kpi-box {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 0.75rem;
+        padding: 0.9rem 1rem;
+    }
+    .estimador-card {
+        border: 1.5px solid #e2e8f0;
+        border-radius: 0.75rem;
+        padding: 0.85rem;
+        cursor: pointer;
+        transition: all .15s ease;
+        background: #fff;
+    }
+    .estimador-card:hover {
+        border-color: #3b82f6;
+        background: #f8fafc;
+    }
+    .estimador-card.ativo {
+        border-color: #2563eb;
+        background: #eff6ff;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    .goal-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 0.85rem;
+        background: #fff;
+        transition: transform .12s ease, box-shadow .12s ease;
+    }
+    .goal-card:hover {
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.07);
+    }
+    .goal-card.inativo {
+        opacity: 0.58;
+        background: #f8fafc;
+    }
+</style>
+
+<div class="container-fluid px-0">
+    <script type="application/json" id="projecaoSerieJson">@Html.Raw(serieJson)</script>
+
+    @if (TempData["Sucesso"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["Sucesso"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Erro"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Erro"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Cabeçalho -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="cf-pill cf-badge-blue">
+                    <i class="bi bi-compass"></i> Planejamento Estratégico
+                </span>
+                <span class="cf-pill cf-badge-slate cf-num">
+                    Base Histórica até @Model.DataReferencia.ToString("dd/MM/yyyy")
+                </span>
+            </div>
+            <h1 class="h3 fw-bold text-dark mb-0">Projeção de Futuro &amp; Objetivos Patrimoniais</h1>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary rounded-pill fw-semibold" onclick="abrirModalTemplate('CasaPropria')">
+                <i class="bi bi-house-heart me-1"></i> Simular Casa Própria
+            </button>
+            <button type="button" class="btn btn-primary rounded-pill fw-semibold px-3" onclick="abrirModalNovoElemento()">
+                <i class="bi bi-plus-lg me-1"></i> Novo Objetivo / Evento
+            </button>
+        </div>
+    </div>
+
+    <!-- Hero Card -->
+    <div class="proj-hero mb-4">
+        <div class="row g-3 align-items-center">
+            <div class="col-lg-4">
+                <div class="text-uppercase small text-info fw-semibold mb-1" style="letter-spacing:.06em;">
+                    Projeção em @cfg.HorizonteMeses meses (@Math.Round(cfg.HorizonteMeses / 12.0, 1) anos)
+                </div>
+                <div class="display-6 fw-bold mb-1 cf-num">
+                    @Model.PatrimonioFinalBase.ToString("C2", ptBr)
+                </div>
+                <div class="small text-white-50">
+                    Marco zero hoje: <strong class="text-white">@Model.PatrimonioLiquidoAtual.ToString("C2", ptBr)</strong>
+                    (Reserva: @Model.ReservaLiquidezAtual.ToString("C2", ptBr))
+                </div>
+                @if (Model.PassivosIsoladosAtual > 0)
+                {
+                    <div class="small text-warning mt-1">
+                        <i class="bi bi-shield-lock me-1"></i>Passivos isolados fora da meta: @Model.PassivosIsoladosAtual.ToString("C2", ptBr)
+                    </div>
+                }
+            </div>
+            <div class="col-lg-8">
+                <div class="row g-2">
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="proj-kpi-box">
+                            <div class="small text-white-50">Cenário Conservador</div>
+                            <div class="fs-5 fw-bold text-warning cf-num">@Model.PatrimonioFinalConservador.ToString("C2", ptBr)</div>
+                            <div class="small text-white-50">Piso @Model.RendaConservadoraAplicada.ToString("C0", ptBr)/mês</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="proj-kpi-box">
+                            <div class="small text-white-50">Cenário Otimista</div>
+                            <div class="fs-5 fw-bold text-success cf-num">@Model.PatrimonioFinalOtimista.ToString("C2", ptBr)</div>
+                            <div class="small text-white-50">Renda @Model.RendaOtimistaAplicada.ToString("C0", ptBr)/mês</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="proj-kpi-box">
+                            <div class="small text-white-50">Poupança Livre Base</div>
+                            <div class="fs-5 fw-bold @(Model.CapacidadePoupancaMensalBase >= 0 ? "text-info" : "text-danger") cf-num">
+                                @Model.CapacidadePoupancaMensalBase.ToString("C2", ptBr)/mês
+                            </div>
+                            <div class="small text-white-50">
+                                Folga pós-metas: @Model.FolgaMensalPosObjetivosBase.ToString("C0", ptBr)
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="proj-kpi-box">
+                            <div class="small text-white-50">Volatilidade Renda (6M)</div>
+                            <div class="fs-5 fw-bold text-white cf-num">CV @Model.CoeficienteVariacaoRenda6M.ToString("N1", ptBr)%</div>
+                            <div class="small text-white-50">
+                                Min @Model.MenorRenda6M.ToString("C0", ptBr) · Máx @Model.MaiorRenda6M.ToString("C0", ptBr)
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Estratégia de Renda Variável + Parâmetros -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 class="h5 fw-bold mb-1">
+                        <i class="bi bi-sliders2 text-primary me-2"></i>Estratégia para Renda Variável &amp; Premissas
+                    </h2>
+                    <p class="text-muted small mb-0">
+                        Para renda variável, recomendamos a <strong>Média Aparada 6M (Anti-Outlier)</strong> como cenário base e o <strong>Piso Seguro (μ - 0,5σ)</strong> para testar prestações fixas como financiamento imobiliário.
+                    </p>
+                </div>
+                <span class="badge bg-light text-dark border cf-num">
+                    Despesa Limpa Média 6M: @Model.DespesaMedia6M.ToString("C2", ptBr) · Reserva Ideal (@cfg.ReservaMinimaSegurancaMeses m): @Model.ReservaIdealRecomendada.ToString("C2", ptBr)
+                </span>
+            </div>
+
+            <form asp-action="SalvarConfiguracao" method="post" id="formConfigProjecao">
+                @Html.AntiForgeryToken()
+
+                <div class="row g-2 mb-3">
+                    @foreach (var est in Model.EstimadoresRenda)
+                    {
+                        <div class="col-md-6 col-xl-3">
+                            <div class="estimador-card h-100 @(est.Selecionado ? "ativo" : "")"
+                                 onclick="selecionarEstrategiaRenda(@((int)est.Estrategia))">
+                                <div class="d-flex justify-content-between align-items-start mb-1">
+                                    <span class="fw-bold small text-dark">@est.Nome</span>
+                                    @if (est.Recomendado)
+                                    {
+                                        <span class="badge bg-primary-subtle text-primary" style="font-size:0.68rem;">Recomendado</span>
+                                    }
+                                </div>
+                                <div class="fs-5 fw-bold text-primary cf-num mb-1">@est.Valor.ToString("C2", ptBr)</div>
+                                <div class="text-muted" style="font-size: 0.76rem; line-height: 1.3;">@est.Subtitulo</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="row g-3 align-items-end">
+                    <div class="col-sm-6 col-md-3 col-lg-2">
+                        <label class="form-label small fw-semibold">Estratégia de Renda</label>
+                        <select name="EstrategiaRenda" id="selectEstrategiaRenda" class="form-select form-select-sm" onchange="toggleManualInputs()">
+                            <option value="1" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.MedianaAparada6Meses)">Média Aparada 6M</option>
+                            <option value="2" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.ConservadoraDescontoVolatilidade)">Piso Seguro (μ - 0,5σ)</option>
+                            <option value="3" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.MediaPonderadaRecente6Meses)">WMA 6M (Recente)</option>
+                            <option value="4" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.MediaCiclo12Meses)">Média Ciclo 12M</option>
+                            <option value="5" selected="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.Manual)">Manual</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-6 col-md-3 col-lg-2" id="wrapRendaManual" style="@(cfg.EstrategiaRenda == EstrategiaProjecaoRenda.Manual ? "" : "display:none;")">
+                        <label class="form-label small fw-semibold">Renda Manual (R$)</label>
+                        <input type="number" step="0.01" name="RendaManualBase" class="form-control form-control-sm"
+                               value="@((cfg.RendaManualBase ?? Model.RendaMedianaAparada6M).ToString("0.00", CultureInfo.InvariantCulture))" />
+                    </div>
+                    <div class="col-sm-6 col-md-3 col-lg-2">
+                        <label class="form-label small fw-semibold">Base de Despesa</label>
+                        <select name="EstrategiaDespesa" id="selectEstrategiaDespesa" class="form-select form-select-sm" onchange="toggleManualInputs()">
+                            <option value="1" selected="@(cfg.EstrategiaDespesa == EstrategiaProjecaoDespesa.Media6Meses)">Média 6M (@Model.DespesaMedia6M.ToString("C0", ptBr))</option>
+                            <option value="2" selected="@(cfg.EstrategiaDespesa == EstrategiaProjecaoDespesa.Media12Meses)">Média 12M (@Model.DespesaMedia12M.ToString("C0", ptBr))</option>
+                            <option value="3" selected="@(cfg.EstrategiaDespesa == EstrategiaProjecaoDespesa.Percentil75_6Meses)">Percentil 75 (@Model.DespesaPercentil75_6M.ToString("C0", ptBr))</option>
+                            <option value="4" selected="@(cfg.EstrategiaDespesa == EstrategiaProjecaoDespesa.Manual)">Manual</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-6 col-md-3 col-lg-2" id="wrapDespesaManual" style="@(cfg.EstrategiaDespesa == EstrategiaProjecaoDespesa.Manual ? "" : "display:none;")">
+                        <label class="form-label small fw-semibold">Despesa Manual (R$)</label>
+                        <input type="number" step="0.01" name="DespesaManualBase" class="form-control form-control-sm"
+                               value="@((cfg.DespesaManualBase ?? Model.DespesaMedia6M).ToString("0.00", CultureInfo.InvariantCulture))" />
+                    </div>
+                    <div class="col-sm-4 col-md-2 col-lg-2">
+                        <label class="form-label small fw-semibold">Horizonte (Meses)</label>
+                        <input type="number" min="6" max="360" name="HorizonteMeses" class="form-control form-control-sm" value="@cfg.HorizonteMeses" />
+                    </div>
+                    <div class="col-sm-4 col-md-2 col-lg-2">
+                        <label class="form-label small fw-semibold">Juros Reais (% a.m.)</label>
+                        <input type="number" step="0.01" min="0" max="5" name="TaxaRendimentoMensalReal" class="form-control form-control-sm"
+                               value="@cfg.TaxaRendimentoMensalReal.ToString("0.00", CultureInfo.InvariantCulture)" />
+                    </div>
+                    <div class="col-sm-4 col-md-2 col-lg-2">
+                        <label class="form-label small fw-semibold">Fator Otimista</label>
+                        <input type="number" step="0.01" min="1.01" max="2.50" name="FatorCenarioOtimistaRenda" class="form-control form-control-sm"
+                               value="@cfg.FatorCenarioOtimistaRenda.ToString("0.00", CultureInfo.InvariantCulture)" />
+                    </div>
+                    <div class="col-sm-4 col-md-2 col-lg-2">
+                        <label class="form-label small fw-semibold">Reserva Ideal (Meses)</label>
+                        <input type="number" min="1" max="36" name="ReservaMinimaSegurancaMeses" class="form-control form-control-sm"
+                               value="@cfg.ReservaMinimaSegurancaMeses" />
+                    </div>
+                    <div class="col-12 col-lg-auto ms-lg-auto d-flex align-items-center gap-3">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" name="IncluirPassivosIsoladosNaMeta" value="true"
+                                   id="chkPassivosIsolados" checked="@cfg.IncluirPassivosIsoladosNaMeta" />
+                            <label class="form-check-label small" for="chkPassivosIsolados">Incluir passivos isolados</label>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
+                            <i class="bi bi-arrow-repeat me-1"></i> Recalcular Cenários
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Gráfico de Trajetória Patrimonial (3 Cenários) -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 class="h5 fw-bold mb-0">Trajetória Patrimonial Projetada (3 Cenários)</h2>
+                    <span class="text-muted small">Considera juros compostos reais, receitas/despesas futuras e desembolsos/economias pós-conquista dos objetivos ativos.</span>
+                </div>
+                <div class="d-flex gap-3 small">
+                    <span><i class="bi bi-circle-fill text-success me-1"></i>Otimista</span>
+                    <span><i class="bi bi-circle-fill text-primary me-1"></i>Base</span>
+                    <span><i class="bi bi-circle-fill text-warning me-1"></i>Conservador</span>
+                </div>
+            </div>
+            <div style="height: 330px;">
+                <canvas id="chartProjecaoPatrimonio"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Objetivos & Aquisições -->
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h5 fw-bold mb-0">
+            <i class="bi bi-bullseye text-primary me-2"></i>Objetivos &amp; Projetos de Vida (@objetivos.Count)
+        </h2>
+        <span class="text-muted small">Ative ou pause itens para simular cenários "E se?" em tempo real.</span>
+    </div>
+
+    @if (!objetivos.Any())
+    {
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-house-add fs-1 text-primary opacity-75"></i>
+                <h3 class="h6 fw-bold mt-3">Nenhum objetivo futuro cadastrado ainda</h3>
+                <p class="text-muted small mb-3">Adicione metas como Casa Própria, Reserva de Emergência ou Troca de Veículo para testar a viabilidade no seu fluxo de renda variável.</p>
+                <button type="button" class="btn btn-primary btn-sm rounded-pill px-3" onclick="abrirModalTemplate('CasaPropria')">
+                    <i class="bi bi-house-heart me-1"></i> Adicionar Casa Própria
+                </button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3 mb-4">
+            @foreach (var diag in objetivos)
+            {
+                var el = diag.Elemento;
+                var badgeClass = diag.Status switch
+                {
+                    StatusViabilidadeObjetivo.ViavelNoPrazo => "bg-success-subtle text-success",
+                    StatusViabilidadeObjetivo.ViavelComAjustePrazo => "bg-info-subtle text-info-emphasis",
+                    StatusViabilidadeObjetivo.RiscoCapacidadeConservadora => "bg-warning-subtle text-warning-emphasis",
+                    _ => "bg-danger-subtle text-danger"
+                };
+                var statusLabel = diag.Status switch
+                {
+                    StatusViabilidadeObjetivo.ViavelNoPrazo => "Viável no Prazo",
+                    StatusViabilidadeObjetivo.ViavelComAjustePrazo => "Ajustar Prazo / Aporte",
+                    StatusViabilidadeObjetivo.RiscoCapacidadeConservadora => "Atenção no Piso Seguro",
+                    _ => "Requer Replanejamento"
+                };
+                var pctInicial = el.ValorAlvo > 0 ? Math.Clamp(Math.Round((el.CapitalInicialAlocado / el.ValorAlvo) * 100m, 1), 0m, 100m) : 0m;
+
+                <div class="col-lg-6">
+                    <div class="goal-card p-3 h-100 @(!el.AtivoNoCenario ? "inativo" : "")">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <div>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="fw-bold fs-6 text-dark">@el.Titulo</span>
+                                    <span class="badge @badgeClass">@statusLabel</span>
+                                    @if (!el.AtivoNoCenario)
+                                    {
+                                        <span class="badge bg-secondary">Pausado (What-if)</span>
+                                    }
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(el.Descricao))
+                                {
+                                    <div class="text-muted small mt-1">@el.Descricao</div>
+                                }
+                            </div>
+                            <div class="d-flex gap-1">
+                                <form asp-action="AlternarElemento" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@el.Id" />
+                                    <button type="submit" class="btn btn-sm btn-light border" title="@(el.AtivoNoCenario ? "Pausar no cenário" : "Ativar no cenário")">
+                                        <i class="bi @(el.AtivoNoCenario ? "bi-pause-fill text-warning" : "bi-play-fill text-success")"></i>
+                                    </button>
+                                </form>
+                                <button type="button" class="btn btn-sm btn-light border" title="Editar"
+                                        onclick='editarElemento(@Html.Raw(JsonSerializer.Serialize(el, jsonOptions)))'>
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <form asp-action="ExcluirElemento" method="post" class="d-inline" onsubmit="return confirm('Excluir este objetivo?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@el.Id" />
+                                    <button type="submit" class="btn btn-sm btn-light border text-danger" title="Excluir">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 small mb-2">
+                            <div class="col-4">
+                                <div class="text-muted">Meta / Entrada</div>
+                                <div class="fw-bold cf-num">@el.ValorAlvo.ToString("C2", ptBr)</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="text-muted">Aporte Planejado</div>
+                                <div class="fw-bold cf-num">@el.AporteMensalPlanejado.ToString("C2", ptBr)/m</div>
+                                <div class="text-muted" style="font-size:0.72rem;">PMT ideal: @diag.AporteNecessarioNoPrazo.ToString("C0", ptBr)</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="text-muted">Conquista Estimada</div>
+                                <div class="fw-bold cf-num">
+                                    @(diag.MesConquistaEstimadoBase.HasValue ? $"Mês {diag.MesConquistaEstimadoBase} ({diag.DataEstimadaBase:MM/yy})" : "Fora do horizonte")
+                                </div>
+                                @if (diag.MesConquistaEstimadoConservador.HasValue)
+                                {
+                                    <div class="text-muted" style="font-size:0.72rem;">Conservador: Mês @diag.MesConquistaEstimadoConservador</div>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="progress mb-2" style="height: 6px;">
+                            <div class="progress-bar bg-primary" style="width: @pctInicial.ToString("0.0", CultureInfo.InvariantCulture)%"></div>
+                        </div>
+
+                        @if (el.ParcelaFinanciamentoPosConquista > 0 || el.EconomiaMensalPosConquista > 0)
+                        {
+                            <div class="bg-light rounded-3 px-2 py-1 small mb-2 d-flex flex-wrap justify-content-between gap-2">
+                                <span>
+                                    Pós-conquista: Parcela <strong class="text-danger">@el.ParcelaFinanciamentoPosConquista.ToString("C2", ptBr)</strong>
+                                    @if (el.EconomiaMensalPosConquista > 0)
+                                    {
+                                        <span> · Economia <strong class="text-success">+@el.EconomiaMensalPosConquista.ToString("C2", ptBr)</strong></span>
+                                    }
+                                </span>
+                                <span class="fw-semibold @(diag.ImpactoLiquidoPosConquista >= 0 ? "text-success" : "text-dark")">
+                                    Líquido: @diag.ImpactoLiquidoPosConquista.ToString("C2", ptBr)/mês (@diag.ComprometimentoRendaConservadoraPct.ToString("N1", ptBr)% do piso)
+                                </span>
+                            </div>
+                        }
+
+                        <div class="small text-muted">
+                            <i class="bi bi-info-circle me-1"></i>@diag.MensagemDiagnostico
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- Receitas, Despesas Recorrentes e Eventos Pontuais -->
+    @if (outrosElementos.Any())
+    {
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-bold mb-3">
+                    <i class="bi bi-calendar-event text-primary me-2"></i>Receitas, Despesas Recorrentes &amp; Eventos Pontuais
+                </h2>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Título</th>
+                                <th>Tipo</th>
+                                <th class="text-end">Valor</th>
+                                <th class="text-center">Início / Mês</th>
+                                <th class="text-center">Duração</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-end">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var el in outrosElementos)
+                            {
+                                var ehEntrada = el.Tipo == TipoElementoFuturo.ReceitaRecorrenteFutura || el.Tipo == TipoElementoFuturo.EventoPontualEntrada;
+                                <tr class="@(!el.AtivoNoCenario ? "opacity-50" : "")">
+                                    <td class="fw-semibold">@el.Titulo</td>
+                                    <td><span class="badge bg-light text-dark border">@el.Tipo</span></td>
+                                    <td class="text-end fw-bold cf-num @(ehEntrada ? "text-success" : "text-danger")">
+                                        @(ehEntrada ? "+" : "-")@el.ValorAlvo.ToString("C2", ptBr)
+                                    </td>
+                                    <td class="text-center cf-num">
+                                        @(el.Tipo == TipoElementoFuturo.EventoPontualEntrada || el.Tipo == TipoElementoFuturo.EventoPontualSaida ? $"Mês {el.PrazoMeses}" : $"Mês {el.MesInicio}")
+                                    </td>
+                                    <td class="text-center cf-num">
+                                        @(el.Tipo == TipoElementoFuturo.EventoPontualEntrada || el.Tipo == TipoElementoFuturo.EventoPontualSaida ? "Pontual" : (el.PrazoMeses <= 0 ? "Contínuo" : $"{el.PrazoMeses}m"))
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge @(el.AtivoNoCenario ? "bg-success-subtle text-success" : "bg-secondary")">
+                                            @(el.AtivoNoCenario ? "Ativo" : "Pausado")
+                                        </span>
+                                    </td>
+                                    <td class="text-end">
+                                        <form asp-action="AlternarElemento" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@el.Id" />
+                                            <button type="submit" class="btn btn-sm btn-light border"><i class="bi bi-power"></i></button>
+                                        </form>
+                                        <button type="button" class="btn btn-sm btn-light border"
+                                                onclick='editarElemento(@Html.Raw(JsonSerializer.Serialize(el, jsonOptions)))'>
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <form asp-action="ExcluirElemento" method="post" class="d-inline" onsubmit="return confirm('Excluir item?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@el.Id" />
+                                            <button type="submit" class="btn btn-sm btn-light border text-danger"><i class="bi bi-trash"></i></button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Cronograma Anual Consolidado -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+            <h2 class="h5 fw-bold mb-3">
+                <i class="bi bi-table text-primary me-2"></i>Cronograma Anual Consolidado
+            </h2>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ano</th>
+                            <th class="text-end">Renda Anual (Base)</th>
+                            <th class="text-end">Despesa Anual (Base)</th>
+                            <th class="text-end">Fluxo Livre Anual</th>
+                            <th class="text-end">Patrimônio Conservador</th>
+                            <th class="text-end">Patrimônio Base</th>
+                            <th class="text-end">Patrimônio Otimista</th>
+                            <th>Marcos / Conquistas</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in Model.ResumoAnual)
+                        {
+                            <tr>
+                                <td class="fw-bold cf-num">Ano @a.AnoNumero (@a.AnoCalendario)</td>
+                                <td class="text-end cf-num">@a.RendaAcumuladaBase.ToString("C2", ptBr)</td>
+                                <td class="text-end cf-num">@a.DespesaAcumuladaBase.ToString("C2", ptBr)</td>
+                                <td class="text-end fw-semibold cf-num @(a.FluxoLivreAnualBase >= 0 ? "text-success" : "text-danger")">
+                                    @a.FluxoLivreAnualBase.ToString("C2", ptBr)
+                                </td>
+                                <td class="text-end text-warning-emphasis cf-num">@a.PatrimonioFimAnoConservador.ToString("C2", ptBr)</td>
+                                <td class="text-end fw-bold text-primary cf-num">@a.PatrimonioFimAnoBase.ToString("C2", ptBr)</td>
+                                <td class="text-end text-success cf-num">@a.PatrimonioFimAnoOtimista.ToString("C2", ptBr)</td>
+                                <td>
+                                    @if (a.ConquistasNoAno.Any())
+                                    {
+                                        foreach (var m in a.ConquistasNoAno)
+                                        {
+                                            <span class="badge bg-primary-subtle text-primary me-1">@m</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">—</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Criar / Editar Elemento Futuro -->
+<div class="modal fade" id="modalElementoFuturo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <form asp-action="SalvarElemento" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" id="elemId" value="0" />
+                <input type="hidden" name="AtivoNoCenario" id="elemAtivo" value="true" />
+
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold" id="modalElementoTitulo">Novo Elemento de Projeção</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <span class="small text-muted align-self-center me-1">Modelos rápidos:</span>
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="aplicarTemplate('CasaPropria')">🏠 Casa Própria</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="aplicarTemplate('Reserva')">🛡️ Reserva 6M</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="aplicarTemplate('Veiculo')">🚗 Veículo</button>
+                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill" onclick="aplicarTemplate('Receita')">💼 Nova Receita</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="aplicarTemplate('DespesaPontual')">💸 Evento Pontual</button>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-7">
+                            <label class="form-label small fw-semibold">Título</label>
+                            <input type="text" name="Titulo" id="elemTitulo" class="form-control" required maxlength="120" placeholder="Ex: Entrada Casa Própria" />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Tipo de Elemento</label>
+                            <select name="Tipo" id="elemTipo" class="form-select" onchange="atualizarCamposModal()">
+                                <option value="1">Objetivo / Aquisição</option>
+                                <option value="2">Receita Recorrente Futura</option>
+                                <option value="3">Despesa Recorrente Futura</option>
+                                <option value="4">Entrada Pontual</option>
+                                <option value="5">Saída Pontual</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6 grupo-objetivo">
+                            <label class="form-label small fw-semibold">Categoria do Objetivo</label>
+                            <select name="CategoriaObjetivo" id="elemCategoria" class="form-select">
+                                <option value="1">Casa Própria / Imóvel</option>
+                                <option value="2">Reserva de Emergência</option>
+                                <option value="3">Veículo</option>
+                                <option value="4">Quitação de Dívida</option>
+                                <option value="5">Educação / Viagem</option>
+                                <option value="6">Independência Financeira</option>
+                                <option value="99">Outros</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 grupo-objetivo">
+                            <label class="form-label small fw-semibold">Prioridade</label>
+                            <select name="Prioridade" id="elemPrioridade" class="form-select">
+                                <option value="1">Essencial</option>
+                                <option value="2">Alta</option>
+                                <option value="3" selected>Média</option>
+                                <option value="4">Desejável</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold" id="lblValorAlvo">Valor da Meta / Entrada (R$)</label>
+                            <input type="number" step="0.01" min="0" name="ValorAlvo" id="elemValorAlvo" class="form-control" required value="60000.00" />
+                        </div>
+                        <div class="col-md-4 grupo-objetivo">
+                            <label class="form-label small fw-semibold">Capital Inicial Alocado (R$)</label>
+                            <input type="number" step="0.01" min="0" name="CapitalInicialAlocado" id="elemCapitalInicial" class="form-control" value="0.00" />
+                        </div>
+                        <div class="col-md-4 grupo-objetivo">
+                            <label class="form-label small fw-semibold">Aporte Mensal Planejado (R$)</label>
+                            <input type="number" step="0.01" min="0" name="AporteMensalPlanejado" id="elemAporte" class="form-control" value="1500.00" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold" id="lblPrazoMeses">Prazo Desejado (Meses)</label>
+                            <input type="number" min="0" max="360" name="PrazoMeses" id="elemPrazoMeses" class="form-control" value="36" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Mês de Início (Relativo)</label>
+                            <input type="number" min="1" max="360" name="MesInicio" id="elemMesInicio" class="form-control" value="1" />
+                        </div>
+
+                        <div class="col-12 grupo-objetivo">
+                            <div class="border rounded-3 p-3 bg-light">
+                                <div class="fw-semibold small text-dark mb-2">
+                                    <i class="bi bi-bank me-1 text-primary"></i>Impacto Pós-Conquista (Ex: Financiamento vs. Economia de Aluguel)
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-md-4">
+                                        <label class="form-label small">Parcela Mensal Financiamento (R$)</label>
+                                        <input type="number" step="0.01" min="0" name="ParcelaFinanciamentoPosConquista" id="elemParcelaPos" class="form-control form-control-sm" value="0.00" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small">Prazo Financiamento (Meses)</label>
+                                        <input type="number" min="0" max="420" name="PrazoFinanciamentoMeses" id="elemPrazoFinPos" class="form-control form-control-sm" value="0" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small">Economia Mensal (Ex: Aluguel) (R$)</label>
+                                        <input type="number" step="0.01" min="0" name="EconomiaMensalPosConquista" id="elemEconomiaPos" class="form-control form-control-sm" value="0.00" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Observações</label>
+                            <textarea name="Descricao" id="elemDescricao" class="form-control" rows="2" maxlength="500"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Salvar na Projeção</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        (function () {
+            const raw = document.getElementById('projecaoSerieJson')?.textContent || '[]';
+            const serie = JSON.parse(raw);
+
+            const ctx = document.getElementById('chartProjecaoPatrimonio');
+            if (ctx && serie.length > 0) {
+                const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: serie.map(p => p.label),
+                        datasets: [
+                            {
+                                label: 'Otimista',
+                                data: serie.map(p => p.patrimonioOtimista),
+                                borderColor: '#16a34a',
+                                backgroundColor: 'rgba(22, 163, 74, 0.08)',
+                                borderWidth: 2,
+                                borderDash: [5, 4],
+                                tension: 0.25,
+                                pointRadius: 0
+                            },
+                            {
+                                label: 'Base',
+                                data: serie.map(p => p.patrimonioBase),
+                                borderColor: '#2563eb',
+                                backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                                borderWidth: 3,
+                                fill: true,
+                                tension: 0.25,
+                                pointRadius: serie.map(p => p.marcosNoMes ? 5 : 0),
+                                pointBackgroundColor: '#f59e0b'
+                            },
+                            {
+                                label: 'Conservador (Piso Seguro)',
+                                data: serie.map(p => p.patrimonioConservador),
+                                borderColor: '#d97706',
+                                backgroundColor: 'rgba(217, 119, 6, 0.06)',
+                                borderWidth: 2,
+                                tension: 0.25,
+                                pointRadius: 0
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (context) {
+                                        return `${context.dataset.label}: ${brl.format(context.parsed.y)}`;
+                                    },
+                                    afterBody: function (items) {
+                                        const idx = items[0]?.dataIndex ?? 0;
+                                        const marco = serie[idx]?.marcosNoMes;
+                                        return marco ? ['', `Marco: ${marco}`] : [];
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { maxTicksLimit: 12 } },
+                            y: {
+                                ticks: {
+                                    callback: val => brl.format(val)
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        })();
+
+        function selecionarEstrategiaRenda(valor) {
+            const sel = document.getElementById('selectEstrategiaRenda');
+            sel.value = String(valor);
+            toggleManualInputs();
+            document.getElementById('formConfigProjecao').submit();
+        }
+
+        function toggleManualInputs() {
+            const r = document.getElementById('selectEstrategiaRenda').value;
+            const d = document.getElementById('selectEstrategiaDespesa').value;
+            document.getElementById('wrapRendaManual').style.display = r === '5' ? '' : 'none';
+            document.getElementById('wrapDespesaManual').style.display = d === '4' ? '' : 'none';
+        }
+
+        function atualizarCamposModal() {
+            const tipo = document.getElementById('elemTipo').value;
+            const ehObj = tipo === '1';
+            document.querySelectorAll('.grupo-objetivo').forEach(el => {
+                el.style.display = ehObj ? '' : 'none';
+            });
+
+            const lblValor = document.getElementById('lblValorAlvo');
+            const lblPrazo = document.getElementById('lblPrazoMeses');
+            if (ehObj) {
+                lblValor.textContent = 'Valor da Meta / Entrada (R$)';
+                lblPrazo.textContent = 'Prazo Desejado (Meses)';
+            } else if (tipo === '2' || tipo === '3') {
+                lblValor.textContent = 'Valor Mensal (R$)';
+                lblPrazo.textContent = 'Duração (0 = contínuo)';
+            } else {
+                lblValor.textContent = 'Valor do Evento (R$)';
+                lblPrazo.textContent = 'Mês da Ocorrência (1..N)';
+            }
+        }
+
+        function abrirModalNovoElemento() {
+            document.getElementById('modalElementoTitulo').textContent = 'Novo Elemento de Projeção';
+            document.getElementById('elemId').value = '0';
+            document.getElementById('elemAtivo').value = 'true';
+            document.getElementById('elemTitulo').value = '';
+            document.getElementById('elemDescricao').value = '';
+            document.getElementById('elemTipo').value = '1';
+            document.getElementById('elemCategoria').value = '1';
+            document.getElementById('elemPrioridade').value = '2';
+            document.getElementById('elemValorAlvo').value = '50000.00';
+            document.getElementById('elemCapitalInicial').value = '0.00';
+            document.getElementById('elemAporte').value = '1200.00';
+            document.getElementById('elemPrazoMeses').value = '36';
+            document.getElementById('elemMesInicio').value = '1';
+            document.getElementById('elemParcelaPos').value = '0.00';
+            document.getElementById('elemPrazoFinPos').value = '0';
+            document.getElementById('elemEconomiaPos').value = '0.00';
+            atualizarCamposModal();
+            new bootstrap.Modal(document.getElementById('modalElementoFuturo')).show();
+        }
+
+        function abrirModalTemplate(nome) {
+            abrirModalNovoElemento();
+            aplicarTemplate(nome);
+        }
+
+        function aplicarTemplate(nome) {
+            if (nome === 'CasaPropria') {
+                document.getElementById('elemTipo').value = '1';
+                document.getElementById('elemCategoria').value = '1';
+                document.getElementById('elemPrioridade').value = '1';
+                document.getElementById('elemTitulo').value = 'Entrada Casa Própria';
+                document.getElementById('elemValorAlvo').value = '60000.00';
+                document.getElementById('elemCapitalInicial').value = '5000.00';
+                document.getElementById('elemAporte').value = '1200.00';
+                document.getElementById('elemPrazoMeses').value = '36';
+                document.getElementById('elemParcelaPos').value = '1850.00';
+                document.getElementById('elemPrazoFinPos').value = '360';
+                document.getElementById('elemEconomiaPos').value = '1200.00';
+                document.getElementById('elemDescricao').value = 'Entrada + custos de escritura/ITBI, seguida de financiamento com abatimento do aluguel.';
+            } else if (nome === 'Reserva') {
+                document.getElementById('elemTipo').value = '1';
+                document.getElementById('elemCategoria').value = '2';
+                document.getElementById('elemPrioridade').value = '1';
+                document.getElementById('elemTitulo').value = 'Reserva de Emergência (6 Meses)';
+                document.getElementById('elemValorAlvo').value = '@Model.ReservaIdealRecomendada.ToString("0.00", CultureInfo.InvariantCulture)';
+                document.getElementById('elemCapitalInicial').value = '@Model.ReservaLiquidezAtual.ToString("0.00", CultureInfo.InvariantCulture)';
+                document.getElementById('elemAporte').value = '1000.00';
+                document.getElementById('elemPrazoMeses').value = '24';
+                document.getElementById('elemParcelaPos').value = '0.00';
+                document.getElementById('elemPrazoFinPos').value = '0';
+                document.getElementById('elemEconomiaPos').value = '0.00';
+            } else if (nome === 'Veiculo') {
+                document.getElementById('elemTipo').value = '1';
+                document.getElementById('elemCategoria').value = '3';
+                document.getElementById('elemPrioridade').value = '3';
+                document.getElementById('elemTitulo').value = 'Troca de Veículo';
+                document.getElementById('elemValorAlvo').value = '35000.00';
+                document.getElementById('elemCapitalInicial').value = '0.00';
+                document.getElementById('elemAporte').value = '1000.00';
+                document.getElementById('elemPrazoMeses').value = '30';
+                document.getElementById('elemParcelaPos').value = '0.00';
+                document.getElementById('elemPrazoFinPos').value = '0';
+                document.getElementById('elemEconomiaPos').value = '0.00';
+            } else if (nome === 'Receita') {
+                document.getElementById('elemTipo').value = '2';
+                document.getElementById('elemTitulo').value = 'Novo Contrato Recorrente';
+                document.getElementById('elemValorAlvo').value = '1500.00';
+                document.getElementById('elemMesInicio').value = '3';
+                document.getElementById('elemPrazoMeses').value = '0';
+            } else if (nome === 'DespesaPontual') {
+                document.getElementById('elemTipo').value = '5';
+                document.getElementById('elemTitulo').value = 'Despesa Pontual / Viagem';
+                document.getElementById('elemValorAlvo').value = '6000.00';
+                document.getElementById('elemPrazoMeses').value = '12';
+            }
+            atualizarCamposModal();
+        }
+
+        function editarElemento(el) {
+            document.getElementById('modalElementoTitulo').textContent = 'Editar Elemento de Projeção';
+            document.getElementById('elemId').value = el.id;
+            document.getElementById('elemAtivo').value = el.ativoNoCenario ? 'true' : 'false';
+            document.getElementById('elemTitulo').value = el.titulo || '';
+            document.getElementById('elemDescricao').value = el.descricao || '';
+            document.getElementById('elemTipo').value = String(el.tipo);
+            document.getElementById('elemCategoria').value = String(el.categoriaObjetivo);
+            document.getElementById('elemPrioridade').value = String(el.prioridade);
+            document.getElementById('elemValorAlvo').value = el.valorAlvo;
+            document.getElementById('elemCapitalInicial').value = el.capitalInicialAlocado;
+            document.getElementById('elemAporte').value = el.aporteMensalPlanejado;
+            document.getElementById('elemPrazoMeses').value = el.prazoMeses;
+            document.getElementById('elemMesInicio').value = el.mesInicio;
+            document.getElementById('elemParcelaPos').value = el.parcelaFinanciamentoPosConquista;
+            document.getElementById('elemPrazoFinPos').value = el.prazoFinanciamentoMeses;
+            document.getElementById('elemEconomiaPos').value = el.economiaMensalPosConquista;
+            atualizarCamposModal();
+            new bootstrap.Modal(document.getElementById('modalElementoFuturo')).show();
+        }
+    </script>
+}

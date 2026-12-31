@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using GestorContas.Web.Models;
 using GestorContas.Web.Models.Mei;
+using GestorContas.Web.Models.Projecao;
 
 namespace GestorContas.Web.Data
 {
@@ -24,6 +25,8 @@ namespace GestorContas.Web.Data
         public DbSet<MeiDeclaracaoAnual> MeiDeclaracoesAnuais { get; set; } = null!;
         public DbSet<MeiCertidaoRegularidade> MeiCertidoesRegularidade { get; set; } = null!;
         public DbSet<MeiChecklistItemMensal> MeiChecklistItensMensais { get; set; } = null!;
+        public DbSet<ProjecaoConfiguracao> ProjecaoConfiguracoes { get; set; } = null!;
+        public DbSet<ElementoProjecaoFuturo> ElementosProjecaoFuturo { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -124,6 +127,23 @@ namespace GestorContas.Web.Data
                 new Conta { Id = 5, Nome = "Conta Corrente", Descricao = "Conta corrente bancária", SaldoInicial = 0, Ativa = true },
                 new Conta { Id = 6, Nome = "Poupança", Descricao = "Conta poupança", SaldoInicial = 0, Ativa = true, ClassePatrimonial = Models.Enums.ClassePatrimonialConta.RendaFixaReserva }
             );
+
+            modelBuilder.Entity<ProjecaoConfiguracao>(entity =>
+            {
+                entity.Property(e => e.RendaManualBase).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.DespesaManualBase).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.TaxaRendimentoMensalReal).HasColumnType("decimal(18,4)");
+                entity.Property(e => e.FatorCenarioOtimistaRenda).HasColumnType("decimal(18,4)");
+            });
+
+            modelBuilder.Entity<ElementoProjecaoFuturo>(entity =>
+            {
+                entity.Property(e => e.ValorAlvo).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.CapitalInicialAlocado).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.AporteMensalPlanejado).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.ParcelaFinanciamentoPosConquista).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.EconomiaMensalPosConquista).HasColumnType("decimal(18,2)");
+            });
 
             base.OnModelCreating(modelBuilder);
         }

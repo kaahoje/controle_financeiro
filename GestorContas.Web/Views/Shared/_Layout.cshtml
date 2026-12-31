@@ -49,6 +49,10 @@
                     <i class="bi bi-shield-check"></i>
                     <span>Auditoria &amp; Diagnóstico</span>
                 </a>
+                <a class="cf-nav-link @(IsActive("Projecao", "Index") ? "active" : "")" asp-controller="Projecao" asp-action="Index">
+                    <i class="bi bi-graph-up-arrow"></i>
+                    <span>Projeção &amp; Objetivos</span>
+                </a>
 
                 <div class="cf-nav-group-label">Operação &amp; Caixa</div>
                 <a class="cf-nav-link @(IsActive("Lancamentos") ? "active" : "")" asp-controller="Lancamentos" asp-action="Index">
@@ -129,6 +133,9 @@
                     </a>
                     <a class="cf-nav-link @(IsActive("Home", "Diagnostico") ? "active" : "")" asp-controller="Home" asp-action="Diagnostico">
                         <i class="bi bi-shield-check"></i><span>Auditoria &amp; Diagnóstico</span>
+                    </a>
+                    <a class="cf-nav-link @(IsActive("Projecao", "Index") ? "active" : "")" asp-controller="Projecao" asp-action="Index">
+                        <i class="bi bi-graph-up-arrow"></i><span>Projeção &amp; Objetivos</span>
                     </a>
 
                     <div class="cf-nav-group-label">Operação &amp; Caixa</div>

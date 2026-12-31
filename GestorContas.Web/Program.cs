@@ -19,6 +19,7 @@ builder.Services.AddScoped<GestorContas.Web.Services.Conciliacao.IConciliacaoBan
 builder.Services.AddScoped<GestorContas.Web.Services.Diagnostico.IDiagnosticoFinanceiroService, GestorContas.Web.Services.Diagnostico.DiagnosticoFinanceiroService>();
 builder.Services.AddScoped<GestorContas.Web.Services.Dashboard.IDashboardFinanceiroService, GestorContas.Web.Services.Dashboard.DashboardFinanceiroService>();
 builder.Services.AddScoped<GestorContas.Web.Services.Mei.IMeiObrigacoesService, GestorContas.Web.Services.Mei.MeiObrigacoesService>();
+builder.Services.AddScoped<GestorContas.Web.Services.Projecao.IProjecaoFuturoService, GestorContas.Web.Services.Projecao.ProjecaoFuturoService>();
 
 // Data Protection persistente (proteção do segredo TOTP entre reinícios do IIS)
 var keysDir = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "Keys");
@@ -438,7 +439,57 @@ using (var scope = app.Services.CreateScope())
                 Observacao TEXT NULL
             );
             CREATE INDEX IF NOT EXISTS IX_MeiChecklistItensMensais_Ano_Mes ON MeiChecklistItensMensais (Ano, Mes);
+
+            CREATE TABLE IF NOT EXISTS ProjecaoConfiguracoes (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                HorizonteMeses INTEGER NOT NULL DEFAULT 60,
+                EstrategiaRenda INTEGER NOT NULL DEFAULT 1,
+                RendaManualBase TEXT NULL,
+                EstrategiaDespesa INTEGER NOT NULL DEFAULT 1,
+                DespesaManualBase TEXT NULL,
+                TaxaRendimentoMensalReal TEXT NOT NULL DEFAULT '0.50',
+                ReservaMinimaSegurancaMeses INTEGER NOT NULL DEFAULT 6,
+                FatorCenarioOtimistaRenda TEXT NOT NULL DEFAULT '1.15',
+                IncluirPassivosIsoladosNaMeta INTEGER NOT NULL DEFAULT 0,
+                DataAtualizacao TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS ElementosProjecaoFuturo (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Titulo TEXT NOT NULL,
+                Descricao TEXT NULL,
+                Tipo INTEGER NOT NULL DEFAULT 1,
+                CategoriaObjetivo INTEGER NOT NULL DEFAULT 1,
+                Prioridade INTEGER NOT NULL DEFAULT 3,
+                AtivoNoCenario INTEGER NOT NULL DEFAULT 1,
+                ValorAlvo TEXT NOT NULL DEFAULT '0',
+                CapitalInicialAlocado TEXT NOT NULL DEFAULT '0',
+                AporteMensalPlanejado TEXT NOT NULL DEFAULT '0',
+                PrazoMeses INTEGER NOT NULL DEFAULT 24,
+                MesInicio INTEGER NOT NULL DEFAULT 1,
+                ParcelaFinanciamentoPosConquista TEXT NOT NULL DEFAULT '0',
+                PrazoFinanciamentoMeses INTEGER NOT NULL DEFAULT 0,
+                EconomiaMensalPosConquista TEXT NOT NULL DEFAULT '0',
+                DataCriacao TEXT NOT NULL,
+                DataAtualizacao TEXT NOT NULL
+            );
         ");
+
+        if (!context.ProjecaoConfiguracoes.Any())
+        {
+            context.ProjecaoConfiguracoes.Add(new GestorContas.Web.Models.Projecao.ProjecaoConfiguracao
+            {
+                HorizonteMeses = 60,
+                EstrategiaRenda = GestorContas.Web.Models.Projecao.EstrategiaProjecaoRenda.MedianaAparada6Meses,
+                EstrategiaDespesa = GestorContas.Web.Models.Projecao.EstrategiaProjecaoDespesa.Media6Meses,
+                TaxaRendimentoMensalReal = 0.50m,
+                ReservaMinimaSegurancaMeses = 6,
+                FatorCenarioOtimistaRenda = 1.15m,
+                IncluirPassivosIsoladosNaMeta = false,
+                DataAtualizacao = DateTime.UtcNow
+            });
+            context.SaveChanges();
+        }
 
         // Colunas de referência (FK) em MeiConfiguracoes e MeiDasMensais para bases existentes
         try
