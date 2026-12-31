@@ -120,6 +120,7 @@ namespace GestorContas.Web.Models.ViewModels
         public int QtdRecebimentosMei { get; set; }
         public int QtdNotasEmitidas { get; set; }
         public List<Prefeitura> RecebimentosDoMes { get; set; } = new();
+        public List<Lancamento> DespesasPjDoMes { get; set; } = new();
     }
 
     public class RelatorioMeiImprimirViewModel

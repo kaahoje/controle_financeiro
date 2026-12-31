@@ -45,19 +45,26 @@
                     Recebimentos vinculados ao CNPJ / MEI em @Model.NomeMes/@Model.Relatorio.Ano (@Model.QtdRecebimentosMei registro(s) MEI):
                 </div>
                 <div class="small">
-                    Com NFS-e emitida (@Model.QtdNotasEmitidas): <strong>@Model.TotalPrefeiturasComNota.ToString("C")</strong>
+                    <a href="javascript:void(0)" class="text-decoration-none text-dark" onclick="abrirPopupReceitasMei()" title="Clique para ver o detalhamento das receitas com NFS-e">
+                        Com NFS-e emitida (@Model.QtdNotasEmitidas): <strong class="text-primary text-decoration-underline">@Model.TotalPrefeiturasComNota.ToString("C")</strong>
+                    </a>
                     <span class="mx-2">|</span>
                     Sem NFS-e marcada: <strong>@Model.TotalPrefeiturasSemNota.ToString("C")</strong>
                     <span class="mx-2">|</span>
                     Total MEI no mês: <strong class="text-primary">@Model.TotalPrefeiturasMei.ToString("C")</strong>
-                    @if (Model.TotalPagamentosPrefeiturasMes > 0)
-                    {
-                        <span class="mx-2">|</span>
-                        <span>Despesas operacionais PJ no mês: <strong>@Model.TotalPagamentosPrefeiturasMes.ToString("C")</strong></span>
-                    }
+                    <span class="mx-2">|</span>
+                    <a href="javascript:void(0)" class="text-decoration-none text-dark" onclick="abrirPopupDespesasPj()" title="Clique para ver os lançamentos que compõem as despesas da PJ">
+                        Despesas operacionais PJ no mês (@Model.DespesasPjDoMes.Count): <strong class="text-danger text-decoration-underline">@Model.TotalPagamentosPrefeiturasMes.ToString("C")</strong>
+                    </a>
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-1">
+                <button type="button" class="btn btn-sm btn-outline-success" onclick="abrirPopupReceitasMei()" title="Ver lista de receitas com nota fiscal do mês">
+                    <i class="bi bi-receipt me-1"></i> Receitas (NFS-e)
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="abrirPopupDespesasPj()" title="Ver lançamentos de despesas que compõem o total da PJ">
+                    <i class="bi bi-list-check me-1"></i> Despesas PJ (@Model.DespesasPjDoMes.Count)
+                </button>
                 <button type="button" class="btn btn-sm btn-primary" onclick="importarPrefeiturasParaRelatorio(false)" title="Preenche VIII com o total com NFS-e e VII com o restante">
                     <i class="bi bi-magic me-1"></i> Preencher VII e VIII
                 </button>
@@ -256,7 +263,181 @@
     </form>
 </div>
 
+<!-- Popup 1: Detalhamento de Receitas (com Nota Fiscal) do Mês -->
+<div class="modal fade" id="modalDetalheReceitasMei" tabindex="-1" aria-hidden="true" style="z-index: 1062;">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content shadow-lg border-0">
+            <div class="modal-header bg-success text-white py-2">
+                <h6 class="modal-title fw-bold mb-0">
+                    <i class="bi bi-receipt me-2"></i>Receitas MEI com Nota Fiscal — @Model.NomeMes/@Model.Relatorio.Ano
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body p-0">
+                @{
+                    var receitasComNota = Model.RecebimentosDoMes
+                        .Where(r => r.NotaFiscalEmitida || !string.IsNullOrWhiteSpace(r.ArquivoNotaFiscal))
+                        .ToList();
+                }
+                @if (receitasComNota.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Cliente</th>
+                                    <th>Descrição</th>
+                                    <th class="text-center">NFS-e</th>
+                                    <th class="text-end">Valor</th>
+                                    <th class="text-center">PDF</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var rec in receitasComNota)
+                                {
+                                    var dtRef = rec.DataRecebimentoEfetivo ?? rec.DataEmissaoNota ?? rec.VencimentoDaParcela ?? rec.Data;
+                                    <tr>
+                                        <td class="text-nowrap">@(dtRef?.ToString("dd/MM/yyyy") ?? "-")</td>
+                                        <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">@(rec.Cliente?.Nome ?? "-")</span></td>
+                                        <td class="fw-semibold">@rec.Descricao</td>
+                                        <td class="text-center">
+                                            @if (!string.IsNullOrWhiteSpace(rec.NumeroNotaFiscal))
+                                            {
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle">#@rec.NumeroNotaFiscal</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success-subtle text-success">Emitida</span>
+                                            }
+                                        </td>
+                                        <td class="text-end fw-bold text-success">@((rec.Valor ?? 0m).ToString("C"))</td>
+                                        <td class="text-center">
+                                            @if (!string.IsNullOrWhiteSpace(rec.ArquivoNotaFiscal))
+                                            {
+                                                <button type="button"
+                                                        class="btn btn-sm btn-info text-dark fw-semibold py-0 px-2 btn-visualizar-nf"
+                                                        data-url="@Url.Action("VisualizarNotaFiscal", "Prefeituras", new { id = rec.Id })"
+                                                        data-download-url="@Url.Action("BaixarNotaFiscal", "Prefeituras", new { id = rec.Id })"
+                                                        data-titulo="Nota Fiscal — @rec.Descricao">
+                                                    <i class="bi bi-file-earmark-pdf-fill me-1"></i>Ver Nota
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">-</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot class="table-light fw-bold">
+                                <tr>
+                                    <td colspan="4" class="text-end">Total com NFS-e (@receitasComNota.Count):</td>
+                                    <td class="text-end text-success">@receitasComNota.Sum(r => r.Valor ?? 0m).ToString("C")</td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                        Nenhuma receita com nota fiscal encontrada em @Model.NomeMes/@Model.Relatorio.Ano.
+                    </div>
+                }
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Fechar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Popup 2: Detalhamento das Despesas Operacionais da PJ no Mês -->
+<div class="modal fade" id="modalDetalheDespesasPj" tabindex="-1" aria-hidden="true" style="z-index: 1062;">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content shadow-lg border-0">
+            <div class="modal-header bg-danger text-white py-2">
+                <h6 class="modal-title fw-bold mb-0">
+                    <i class="bi bi-list-check me-2"></i>Base de Despesas Operacionais PJ — @Model.NomeMes/@Model.Relatorio.Ano
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body p-0">
+                @if (Model.DespesasPjDoMes.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Conta</th>
+                                    <th>Categoria</th>
+                                    <th>Descrição</th>
+                                    <th class="text-end">Valor</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var desp in Model.DespesasPjDoMes)
+                                {
+                                    <tr>
+                                        <td class="text-nowrap">@desp.Data.ToString("dd/MM/yyyy")</td>
+                                        <td><span class="badge bg-secondary-subtle text-dark border">@(desp.Conta?.Nome ?? "-")</span></td>
+                                        <td><span class="badge bg-danger-subtle text-danger border border-danger-subtle">@(desp.Categoria?.Nome ?? "-")</span></td>
+                                        <td class="fw-semibold">@desp.Descricao</td>
+                                        <td class="text-end fw-bold text-danger">@desp.Valor.ToString("C")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot class="table-light fw-bold">
+                                <tr>
+                                    <td colspan="4" class="text-end">Total de Despesas Operacionais PJ (@Model.DespesasPjDoMes.Count):</td>
+                                    <td class="text-end text-danger">@Model.DespesasPjDoMes.Sum(d => d.Valor).ToString("C")</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                        Nenhuma despesa operacional lançada na conta PJ em @Model.NomeMes/@Model.Relatorio.Ano.
+                    </div>
+                }
+            </div>
+            <div class="modal-footer py-2 d-flex justify-content-between">
+                <small class="text-muted">Considera saídas da conta PJ excluindo transferências e retiradas de lucro.</small>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Fechar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
+    function garantirPopupNoBody(id) {
+        const $atuais = $('body > #' + id);
+        const $novo = $('#relatorioMeiContainer').siblings('#' + id);
+        if ($novo.length) {
+            $atuais.remove();
+            $novo.appendTo('body');
+        }
+        return document.getElementById(id);
+    }
+
+    function abrirPopupReceitasMei() {
+        const el = garantirPopupNoBody('modalDetalheReceitasMei');
+        if (el) bootstrap.Modal.getOrCreateInstance(el).show();
+    }
+
+    function abrirPopupDespesasPj() {
+        const el = garantirPopupNoBody('modalDetalheDespesasPj');
+        if (el) bootstrap.Modal.getOrCreateInstance(el).show();
+    }
+
     function parsePtBrMoney(val) {
         if (!val) return 0;
         const clean = val.toString().replace(/\./g, '').replace(',', '.');

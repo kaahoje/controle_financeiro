@@ -712,7 +712,7 @@ namespace GestorContas.Web.Services.Mei
             var totalComNota = recebimentosMei.Where(TemNota).Sum(p => p.Valor ?? 0m);
             var totalSemNota = recebimentosMei.Where(p => !TemNota(p)).Sum(p => p.Valor ?? 0m);
 
-            var despesasPjMes = (await _context.Lancamentos.AsNoTracking()
+            var despesasPjLista = await _context.Lancamentos.AsNoTracking()
                 .Include(l => l.Conta)
                 .Include(l => l.Categoria)
                 .Where(l => l.Tipo == TipoLancamento.Saida
@@ -722,8 +722,11 @@ namespace GestorContas.Web.Services.Mei
                             && l.Conta != null
                             && l.Conta.Nome.Contains("PJ")
                             && (l.Categoria == null || !l.Categoria.ParaTransferencia))
-                .ToListAsync())
-                .Sum(l => l.Valor);
+                .OrderBy(l => l.Data)
+                .ThenBy(l => l.Id)
+                .ToListAsync();
+
+            var despesasPjMes = despesasPjLista.Sum(l => l.Valor);
 
             if (relatorio == null)
             {
@@ -760,7 +763,8 @@ namespace GestorContas.Web.Services.Mei
                 TotalPagamentosPrefeiturasMes = despesasPjMes,
                 QtdRecebimentosMei = recebimentosMei.Count,
                 QtdNotasEmitidas = recebimentosMei.Count(TemNota),
-                RecebimentosDoMes = recebimentosMei
+                RecebimentosDoMes = recebimentosMei,
+                DespesasPjDoMes = despesasPjLista
             };
         }
 
