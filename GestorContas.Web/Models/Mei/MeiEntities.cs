@@ -287,6 +287,10 @@ namespace GestorContas.Web.Models.Mei
         [StringLength(1000)]
         public string? Observacoes { get; set; }
 
+        [Display(Name = "Arquivo do Recibo")]
+        [StringLength(300)]
+        public string? ArquivoRecibo { get; set; }
+
         public DateTime DataAtualizacao { get; set; } = DateTime.Now;
     }
 

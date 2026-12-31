@@ -44,6 +44,11 @@
             <button type="button" class="btn btn-primary btn-sm shadow-sm px-3" onclick="abrirRelatorioMeiAtual()">
                 <i class="bi bi-file-earmark-spreadsheet me-1"></i> Relatório de Faturamento MEI
             </button>
+            <button type="button" class="btn btn-outline-dark btn-sm shadow-sm px-3"
+                    onclick="abrirModal('/Prefeituras/EmpacotadorNotas', 'Empacotador de Notas Fiscais (ZIP)', 'modal-xl')"
+                    title="Filtrar e empacotar notas fiscais em ZIP">
+                <i class="bi bi-file-earmark-zip-fill me-1"></i> Empacotar Notas (ZIP)
+            </button>
             <a asp-controller="Mei" asp-action="ConfigurarMei" class="btn btn-outline-secondary btn-sm shadow-sm btn-modal" title="Configurar Perfil e Parâmetros do MEI" data-tamanho="modal-lg">
                 <i class="bi bi-gear me-1"></i> Configurar MEI
             </a>

@@ -22,6 +22,11 @@
                 <a asp-controller="Clientes" asp-action="Index" class="btn btn-outline-primary shadow-sm px-3" title="Gerenciar Clientes">
                     <i class="bi bi-people-fill me-1"></i> Clientes
                 </a>
+                <button type="button" class="btn btn-outline-dark shadow-sm px-3"
+                        onclick="abrirModal('/Prefeituras/EmpacotadorNotas', 'Empacotador de Notas Fiscais (ZIP)', 'modal-xl')"
+                        title="Filtrar e empacotar notas fiscais em ZIP">
+                    <i class="bi bi-file-earmark-zip-fill me-1"></i> Empacotar Notas (ZIP)
+                </button>
             </div>
         </div>
     </div>

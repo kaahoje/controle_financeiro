@@ -35,7 +35,7 @@
         </button>
     </div>
 
-    <form asp-action="DeclaracaoAnualMei" method="post">
+    <form asp-action="DeclaracaoAnualMei" method="post" enctype="multipart/form-data">
         @Html.AntiForgeryToken()
         <input type="hidden" name="Declaracao.Id" value="@Model.Declaracao.Id" />
         <input type="hidden" name="Declaracao.AnoCalendario" value="@Model.Declaracao.AnoCalendario" />
@@ -100,6 +100,30 @@
             <div class="col-md-4">
                 <label class="form-label small fw-bold">DAS Excesso de Receita (R$)</label>
                 <input type="text" name="Declaracao.ValorDasExcesso" class="form-control money-mask" value="@Model.Declaracao.ValorDasExcesso.ToString("N2")" />
+            </div>
+
+            <div class="col-12">
+                <label for="dasn_arquivo_recibo" class="form-label small fw-bold mb-1">
+                    <i class="bi bi-file-earmark-arrow-up me-1"></i> Recibo da Declaração DASN-SIMEI (PDF)
+                </label>
+                <input type="file" name="arquivoRecibo" id="dasn_arquivo_recibo" class="form-control" accept=".pdf,.png,.jpg,.jpeg" />
+                @if (!string.IsNullOrWhiteSpace(Model.Declaracao.ArquivoRecibo) && Model.Declaracao.Id > 0)
+                {
+                    <div class="mt-2 d-flex align-items-center gap-2">
+                        <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i> Anexado</span>
+                        <button type="button"
+                                class="btn btn-sm btn-info text-dark fw-semibold py-0 px-2 btn-visualizar-nf"
+                                data-url="@Url.Action("VisualizarReciboDasn", "Mei", new { id = Model.Declaracao.Id })"
+                                data-download-url="@Url.Action("BaixarReciboDasn", "Mei", new { id = Model.Declaracao.Id })"
+                                data-titulo="Recibo DASN-SIMEI @Model.Declaracao.AnoCalendario">
+                            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Ver Recibo (@Model.Declaracao.ArquivoRecibo)
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <div class="form-text">Salvo em G:\Meu Drive\MEI\Declarações. Ao anexar, a declaração é marcada como transmitida.</div>
+                }
             </div>
 
             <div class="col-12">

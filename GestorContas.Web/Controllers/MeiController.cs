@@ -11,12 +11,84 @@ namespace GestorContas.Web.Controllers
     {
         private readonly AppDbContext _context;
         private readonly IMeiObrigacoesService _meiService;
+        private readonly string _pastaDeclaracoesMei;
+        private readonly string _pastaDeclaracoesEspelhoLocal;
+        private const string PastaDeclaracoesPadrao = @"G:\Meu Drive\MEI\Declarações";
 
-        public MeiController(AppDbContext context, IMeiObrigacoesService meiService)
+        public MeiController(AppDbContext context, IMeiObrigacoesService meiService, IConfiguration configuration, IWebHostEnvironment env)
         {
             _context = context;
             _meiService = meiService;
+            _pastaDeclaracoesMei = configuration["Armazenamento:PastaDeclaracoesMei"] ?? PastaDeclaracoesPadrao;
+            _pastaDeclaracoesEspelhoLocal = configuration["Armazenamento:PastaDeclaracoesEspelhoLocal"]
+                ?? Path.Combine(env.ContentRootPath, "DeclaracoesMei");
         }
+
+        private async Task<string?> SalvarArquivoReciboDasnAsync(IFormFile? arquivo, int anoCalendario)
+        {
+            if (arquivo == null || arquivo.Length == 0)
+                return null;
+
+            var nomeOriginal = Path.GetFileName(arquivo.FileName);
+            var invalidChars = Path.GetInvalidFileNameChars();
+            var nomeSeguro = string.Concat(nomeOriginal.Select(c => invalidChars.Contains(c) ? '_' : c)).Trim();
+            if (string.IsNullOrWhiteSpace(nomeSeguro))
+                nomeSeguro = $"DASNSIMEI-Recibo-{anoCalendario}.pdf";
+
+            using var ms = new MemoryStream();
+            await arquivo.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+
+            Directory.CreateDirectory(_pastaDeclaracoesEspelhoLocal);
+            await System.IO.File.WriteAllBytesAsync(Path.Combine(_pastaDeclaracoesEspelhoLocal, nomeSeguro), bytes);
+
+            try
+            {
+                Directory.CreateDirectory(_pastaDeclaracoesMei);
+                await System.IO.File.WriteAllBytesAsync(Path.Combine(_pastaDeclaracoesMei, nomeSeguro), bytes);
+            }
+            catch
+            {
+                // Fallback seguro quando o AppPool do IIS não tem acesso direto ao volume G:
+            }
+
+            return nomeSeguro;
+        }
+
+        private static string? TentarResolverArquivoEmBase(string pastaBase, string arquivoRelativo)
+        {
+            if (string.IsNullOrWhiteSpace(pastaBase) || string.IsNullOrWhiteSpace(arquivoRelativo))
+                return null;
+
+            try
+            {
+                var baseDir = Path.GetFullPath(pastaBase).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                var relativo = arquivoRelativo.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
+                var full = Path.GetFullPath(Path.Combine(pastaBase, relativo));
+                if (!full.StartsWith(baseDir, StringComparison.OrdinalIgnoreCase))
+                    return null;
+                return System.IO.File.Exists(full) ? full : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private string? ResolverCaminhoReciboDasn(string? arquivo) =>
+            string.IsNullOrWhiteSpace(arquivo)
+                ? null
+                : (TentarResolverArquivoEmBase(_pastaDeclaracoesMei, arquivo)
+                   ?? TentarResolverArquivoEmBase(_pastaDeclaracoesEspelhoLocal, arquivo));
+
+        private static string ObterContentTypeArquivo(string caminho) =>
+            Path.GetExtension(caminho).ToLowerInvariant() switch
+            {
+                ".pdf" => "application/pdf",
+                ".png" => "image/png",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                _ => "application/octet-stream"
+            };
 
         private bool IsAjaxRequest => Request.Headers["X-Requested-With"] == "XMLHttpRequest";
 
@@ -260,11 +332,19 @@ namespace GestorContas.Web.Controllers
         // POST: /Mei/DeclaracaoAnualMei
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeclaracaoAnualMei([Bind(Prefix = "Declaracao")] MeiDeclaracaoAnual model)
+        public async Task<IActionResult> DeclaracaoAnualMei([Bind(Prefix = "Declaracao")] MeiDeclaracaoAnual model, IFormFile? arquivoRecibo)
         {
             model.ReceitaTotal = model.ReceitaComercioIndustria + model.ReceitaServicos;
             if (model.Transmitida && !model.DataTransmissao.HasValue)
                 model.DataTransmissao = DateTime.Today;
+
+            var nomeArquivo = await SalvarArquivoReciboDasnAsync(arquivoRecibo, model.AnoCalendario);
+            if (!string.IsNullOrWhiteSpace(nomeArquivo))
+            {
+                model.ArquivoRecibo = nomeArquivo;
+                model.Transmitida = true;
+                model.DataTransmissao ??= DateTime.Today;
+            }
 
             var existente = await _context.MeiDeclaracoesAnuais
                 .FirstOrDefaultAsync(d => d.AnoCalendario == model.AnoCalendario);
@@ -287,6 +367,8 @@ namespace GestorContas.Web.Controllers
                 existente.NumeroRecibo = model.NumeroRecibo;
                 existente.ValorDasExcesso = model.ValorDasExcesso;
                 existente.Observacoes = model.Observacoes;
+                if (!string.IsNullOrWhiteSpace(nomeArquivo))
+                    existente.ArquivoRecibo = nomeArquivo;
                 existente.DataAtualizacao = DateTime.Now;
             }
 
@@ -303,6 +385,29 @@ namespace GestorContas.Web.Controllers
 
             TempData["MensagemSucesso"] = $"DASN-SIMEI {model.AnoCalendario} salva com sucesso!";
             return RedirectToAction(nameof(Index));
+        }
+
+        // GET: /Mei/VisualizarReciboDasn/5
+        public async Task<IActionResult> VisualizarReciboDasn(int id)
+        {
+            var decl = await _context.MeiDeclaracoesAnuais.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+            var caminho = ResolverCaminhoReciboDasn(decl?.ArquivoRecibo);
+            if (caminho == null)
+                return NotFound("Arquivo do recibo da DASN-SIMEI não encontrado.");
+
+            Response.Headers["Content-Disposition"] = $"inline; filename=\"{Path.GetFileName(caminho)}\"";
+            return PhysicalFile(caminho, ObterContentTypeArquivo(caminho));
+        }
+
+        // GET: /Mei/BaixarReciboDasn/5
+        public async Task<IActionResult> BaixarReciboDasn(int id)
+        {
+            var decl = await _context.MeiDeclaracoesAnuais.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+            var caminho = ResolverCaminhoReciboDasn(decl?.ArquivoRecibo);
+            if (caminho == null)
+                return NotFound("Arquivo do recibo da DASN-SIMEI não encontrado.");
+
+            return PhysicalFile(caminho, ObterContentTypeArquivo(caminho), Path.GetFileName(caminho));
         }
 
         // GET: /Mei/CertidoesMei

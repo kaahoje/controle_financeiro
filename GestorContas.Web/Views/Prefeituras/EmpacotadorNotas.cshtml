@@ -1,0 +1,280 @@
+@model List<GestorContas.Web.Models.ViewModels.ItemEmpacotadorNotaDto>
+
+<div id="empacotadorNotasContainer">
+    <form id="formEmpacotadorZip" asp-controller="Prefeituras" asp-action="GerarZipNotas" method="post">
+        @Html.AntiForgeryToken()
+
+        <!-- Barra de Filtros -->
+        <div class="card border-0 bg-light mb-3">
+            <div class="card-body py-2 px-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold mb-1">Filtrar data por</label>
+                        <select id="empTipoData" class="form-select form-select-sm">
+                            <option value="recebimento" selected>Recebimento</option>
+                            <option value="vencimento">Vencimento</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold mb-1">Data Início</label>
+                        <input type="date" id="empDataInicio" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold mb-1">Data Fim</label>
+                        <input type="date" id="empDataFim" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold mb-1">Busca rápida (texto)</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="text" id="empBuscaTexto" class="form-control" placeholder="Descrição, cliente, nº NFS-e ou arquivo..." />
+                        </div>
+                    </div>
+                    <div class="col-md-2 d-flex gap-1">
+                        <button type="button" class="btn btn-sm btn-outline-secondary w-100" onclick="limparFiltrosEmpacotador()">
+                            <i class="bi bi-x-circle me-1"></i>Limpar
+                        </button>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 pt-2 border-top small">
+                    <div class="d-flex align-items-center gap-3">
+                        <span id="empResumoVisiveis" class="text-muted"></span>
+                        <span id="empResumoAlertas" class="text-danger fw-semibold"></span>
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" id="empApenasAlertas" />
+                            <label class="form-check-label text-danger fw-semibold" for="empApenasAlertas">Só alertas</label>
+                        </div>
+                    </div>
+                    <div class="fw-bold text-primary" id="empResumoSelecionados">
+                        0 nota(s) selecionada(s) • R$ 0,00
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabela de Notas -->
+        <div class="table-responsive border rounded" style="max-height: 430px; overflow-y: auto;">
+            <table class="table table-sm table-hover align-middle mb-0" id="tabelaEmpacotadorNotas">
+                <thead class="table-dark sticky-top">
+                    <tr>
+                        <th class="text-center" style="width: 38px;">
+                            <input type="checkbox" class="form-check-input" id="empChkTodos" title="Selecionar todas as notas válidas visíveis" />
+                        </th>
+                        <th>Vencimento</th>
+                        <th>Recebimento</th>
+                        <th>Cliente</th>
+                        <th>Descrição</th>
+                        <th class="text-end">Valor</th>
+                        <th>Nota Fiscal / Validação no Diretório</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        var dtVencIso = item.DataVencimento?.ToString("yyyy-MM-dd") ?? "";
+                        var dtRecIso = item.DataRecebimento?.ToString("yyyy-MM-dd") ?? "";
+                        var textoBusca = $"{item.ClienteNome} {item.Descricao} {item.NumeroNotaFiscal} {item.ArquivoNotaFiscal} {item.MotivoAlerta}".ToLowerInvariant();
+                        <tr class="emp-linha @(!item.ArquivoExisteFisicamente ? "table-danger" : "")"
+                            data-venc="@dtVencIso"
+                            data-rec="@dtRecIso"
+                            data-texto="@textoBusca"
+                            data-valor="@item.Valor.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                            data-valido="@(item.ArquivoExisteFisicamente ? "true" : "false")">
+                            <td class="text-center">
+                                @if (item.ArquivoExisteFisicamente)
+                                {
+                                    <input type="checkbox" class="form-check-input emp-chk-item" name="ids" value="@item.Id" />
+                                }
+                                else
+                                {
+                                    <i class="bi bi-exclamation-octagon-fill text-danger" title="@item.MotivoAlerta"></i>
+                                }
+                            </td>
+                            <td class="text-nowrap">
+                                <span class="badge bg-secondary-subtle text-dark border">@(item.DataVencimento?.ToString("dd/MM/yyyy") ?? "-")</span>
+                            </td>
+                            <td class="text-nowrap">
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">@(item.DataRecebimento?.ToString("dd/MM/yyyy") ?? "-")</span>
+                            </td>
+                            <td class="text-nowrap">
+                                <span class="small fw-semibold">@item.ClienteNome</span>
+                            </td>
+                            <td class="fw-semibold">@item.Descricao</td>
+                            <td class="text-end text-nowrap fw-bold">@item.Valor.ToString("C")</td>
+                            <td>
+                                @if (item.ArquivoExisteFisicamente)
+                                {
+                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                        <span class="small text-success fw-semibold text-truncate" style="max-width: 220px;" title="@item.ArquivoNotaFiscal">
+                                            <i class="bi bi-check-circle-fill me-1"></i>
+                                            @if (!string.IsNullOrWhiteSpace(item.NumeroNotaFiscal))
+                                            {
+                                                <span>NFS-e #@item.NumeroNotaFiscal • </span>
+                                            }
+                                            @System.IO.Path.GetFileName(item.ArquivoNotaFiscal)
+                                        </span>
+                                        <button type="button"
+                                                class="btn btn-xs btn-info text-dark fw-semibold py-0 px-2 text-nowrap btn-visualizar-nf"
+                                                data-url="@Url.Action("VisualizarNotaFiscal", "Prefeituras", new { id = item.Id })"
+                                                data-download-url="@Url.Action("BaixarNotaFiscal", "Prefeituras", new { id = item.Id })"
+                                                data-titulo="Nota Fiscal — @item.Descricao">
+                                            <i class="bi bi-file-earmark-pdf-fill"></i> Ver
+                                        </button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger text-wrap text-start">
+                                        <i class="bi bi-exclamation-triangle-fill me-1"></i>@item.MotivoAlerta
+                                    </span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <hr class="my-3" />
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <small class="text-muted">
+                <i class="bi bi-shield-check me-1"></i>Somente notas selecionadas com arquivo verificado no disco são incluídas no pacote ZIP.
+            </small>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Fechar</button>
+                <button type="button" id="btnGerarZipNotas" class="btn btn-success fw-semibold" onclick="baixarZipNotasSelecionadas()" disabled>
+                    <i class="bi bi-file-earmark-zip-fill me-1"></i> Gerar e Baixar ZIP (0)
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        function atualizarContadoresEmpacotador() {
+            const $visiveis = $('#tabelaEmpacotadorNotas tbody tr.emp-linha:visible');
+            const totalVis = $visiveis.length;
+            const totalAlertas = $visiveis.filter('[data-valido="false"]').length;
+            const $chksVisiveis = $visiveis.find('.emp-chk-item');
+            const $selecionados = $('#tabelaEmpacotadorNotas tbody .emp-chk-item:checked');
+
+            let soma = 0;
+            $selecionados.each(function () {
+                const v = parseFloat($(this).closest('tr').data('valor')) || 0;
+                soma += v;
+            });
+
+            $('#empResumoVisiveis').text(totalVis + ' lançamento(s) exibido(s)');
+            $('#empResumoAlertas').html(totalAlertas > 0
+                ? '<i class="bi bi-exclamation-triangle-fill me-1"></i>' + totalAlertas + ' sem arquivo válido'
+                : '');
+
+            const qtdSel = $selecionados.length;
+            $('#empResumoSelecionados').text(
+                qtdSel + ' nota(s) selecionada(s) • ' + soma.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+            );
+
+            const $btnZip = $('#btnGerarZipNotas');
+            $btnZip.prop('disabled', qtdSel === 0);
+            $btnZip.html('<i class="bi bi-file-earmark-zip-fill me-1"></i> Gerar e Baixar ZIP (' + qtdSel + ')');
+
+            const todosMarcados = $chksVisiveis.length > 0 && $chksVisiveis.length === $chksVisiveis.filter(':checked').length;
+            $('#empChkTodos').prop('checked', todosMarcados);
+        }
+
+        function filtrarEmpacotador() {
+            const tipoData = $('#empTipoData').val();
+            const dtIni = $('#empDataInicio').val();
+            const dtFim = $('#empDataFim').val();
+            const texto = ($('#empBuscaTexto').val() || '').trim().toLowerCase();
+            const soAlertas = $('#empApenasAlertas').is(':checked');
+
+            $('#tabelaEmpacotadorNotas tbody tr.emp-linha').each(function () {
+                const $tr = $(this);
+                const dt = (tipoData === 'vencimento' ? $tr.data('venc') : $tr.data('rec')) || '';
+                const txt = ($tr.data('texto') || '').toString();
+                const valido = $tr.data('valido') === true || $tr.data('valido') === 'true';
+
+                let visivel = true;
+                if (dtIni && (!dt || dt < dtIni)) visivel = false;
+                if (dtFim && (!dt || dt > dtFim)) visivel = false;
+                if (texto && txt.indexOf(texto) === -1) visivel = false;
+                if (soAlertas && valido) visivel = false;
+
+                $tr.toggle(visivel);
+            });
+
+            atualizarContadoresEmpacotador();
+        }
+
+        window.limparFiltrosEmpacotador = function () {
+            $('#empTipoData').val('recebimento');
+            $('#empDataInicio').val('');
+            $('#empDataFim').val('');
+            $('#empBuscaTexto').val('');
+            $('#empApenasAlertas').prop('checked', false);
+            filtrarEmpacotador();
+        };
+
+        window.baixarZipNotasSelecionadas = async function () {
+            const $form = $('#formEmpacotadorZip');
+            const $selecionados = $form.find('.emp-chk-item:checked');
+            if ($selecionados.length === 0) {
+                showToast('Selecione pelo menos uma nota fiscal.', 'Aviso', 'warning');
+                return;
+            }
+
+            const $btn = $('#btnGerarZipNotas');
+            const htmlOrig = $btn.html();
+            $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Empacotando...');
+
+            try {
+                const formData = new FormData($form[0]);
+                const resp = await fetch($form.attr('action'), {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!resp.ok) {
+                    const msg = await resp.text();
+                    throw new Error(msg || 'Falha ao gerar arquivo ZIP.');
+                }
+
+                const blob = await resp.blob();
+                const cd = resp.headers.get('Content-Disposition') || '';
+                const m = cd.match(/filename="?([^"]+)"?/i);
+                const fileName = m ? m[1] : 'NotasFiscais.zip';
+
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+
+                showToast('Pacote ZIP gerado com sucesso (' + $selecionados.length + ' nota(s))!', 'Sucesso', 'success');
+            } catch (err) {
+                showToast(err.message || 'Erro ao gerar pacote ZIP.', 'Erro', 'danger');
+            } finally {
+                $btn.prop('disabled', false).html(htmlOrig);
+                atualizarContadoresEmpacotador();
+            }
+        };
+
+        $('#empTipoData, #empDataInicio, #empDataFim, #empApenasAlertas').on('change', filtrarEmpacotador);
+        $('#empBuscaTexto').on('input keyup', filtrarEmpacotador);
+
+        $('#empChkTodos').on('change', function () {
+            const marcar = $(this).is(':checked');
+            $('#tabelaEmpacotadorNotas tbody tr.emp-linha:visible .emp-chk-item').prop('checked', marcar);
+            atualizarContadoresEmpacotador();
+        });
+
+        $('#tabelaEmpacotadorNotas').on('change', '.emp-chk-item', atualizarContadoresEmpacotador);
+
+        filtrarEmpacotador();
+    })();
+</script>

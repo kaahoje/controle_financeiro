@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using GestorContas.Web.Data;
 using GestorContas.Web.Models;
+using GestorContas.Web.Models.ViewModels;
+using System.IO.Compression;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -424,6 +426,102 @@ namespace GestorContas.Web.Controllers
                 return NotFound("Arquivo da nota fiscal não encontrado.");
 
             return PhysicalFile(caminhoCompleto, ObterContentTypeNota(caminhoCompleto), Path.GetFileName(caminhoCompleto));
+        }
+
+        // GET: Prefeituras/EmpacotadorNotas
+        public async Task<IActionResult> EmpacotadorNotas()
+        {
+            var registros = await _context.Prefeituras.AsNoTracking()
+                .Include(p => p.Cliente)
+                .Where(p => !p.Entrada && ((p.Cliente != null && p.Cliente.ContabilizarNoMei) || !string.IsNullOrWhiteSpace(p.ArquivoNotaFiscal)))
+                .ToListAsync();
+
+            var itens = registros
+                .Select(p =>
+                {
+                    var caminhoFisico = ResolverCaminhoNotaFiscal(p.ArquivoNotaFiscal);
+                    var existe = caminhoFisico != null;
+                    string? alerta = null;
+                    if (string.IsNullOrWhiteSpace(p.ArquivoNotaFiscal))
+                        alerta = "Sem nota fiscal anexada ao recebimento";
+                    else if (!existe)
+                        alerta = $"Arquivo não encontrado no diretório ({p.ArquivoNotaFiscal})";
+
+                    var dtReceb = Services.Mei.MeiObrigacoesService.ObterDataCompetenciaMei(p);
+
+                    return new ItemEmpacotadorNotaDto
+                    {
+                        Id = p.Id,
+                        ClienteNome = p.Cliente?.Nome ?? "Sem cliente",
+                        Descricao = p.Descricao ?? "-",
+                        Valor = p.Valor ?? 0m,
+                        DataVencimento = p.VencimentoDaParcela,
+                        DataRecebimento = dtReceb,
+                        NumeroNotaFiscal = p.NumeroNotaFiscal,
+                        ArquivoNotaFiscal = p.ArquivoNotaFiscal,
+                        ArquivoExisteFisicamente = existe,
+                        MotivoAlerta = alerta
+                    };
+                })
+                .OrderByDescending(i => i.DataRecebimento ?? i.DataVencimento ?? DateTime.MinValue)
+                .ThenByDescending(i => i.Id)
+                .ToList();
+
+            return PartialView("EmpacotadorNotas", itens);
+        }
+
+        // POST: Prefeituras/GerarZipNotas
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> GerarZipNotas([FromForm] int[] ids)
+        {
+            if (ids == null || ids.Length == 0)
+                return BadRequest("Selecione pelo menos uma nota fiscal para empacotar.");
+
+            var registros = await _context.Prefeituras.AsNoTracking()
+                .Where(p => ids.Contains(p.Id))
+                .ToListAsync();
+
+            var caminhosUnicos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var nomesNoZip = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var arquivosParaZip = new List<(string CaminhoFisico, string NomeNoZip)>();
+
+            foreach (var reg in registros)
+            {
+                var caminho = ResolverCaminhoNotaFiscal(reg.ArquivoNotaFiscal);
+                if (caminho == null || !caminhosUnicos.Add(caminho))
+                    continue;
+
+                var nomeBase = Path.GetFileName(caminho);
+                var nomeFinal = nomeBase;
+                if (!nomesNoZip.Add(nomeFinal))
+                {
+                    var ext = Path.GetExtension(nomeBase);
+                    var semExt = Path.GetFileNameWithoutExtension(nomeBase);
+                    nomeFinal = $"{semExt}_{reg.Id}{ext}";
+                    nomesNoZip.Add(nomeFinal);
+                }
+
+                arquivosParaZip.Add((caminho, nomeFinal));
+            }
+
+            if (!arquivosParaZip.Any())
+                return BadRequest("Nenhum arquivo físico válido foi encontrado para os itens selecionados.");
+
+            using var ms = new MemoryStream();
+            using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                foreach (var (caminhoFisico, nomeNoZip) in arquivosParaZip)
+                {
+                    var entry = zip.CreateEntry(nomeNoZip, CompressionLevel.Optimal);
+                    await using var entryStream = entry.Open();
+                    await using var fileStream = new FileStream(caminhoFisico, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    await fileStream.CopyToAsync(entryStream);
+                }
+            }
+
+            var zipFileName = $"NotasFiscais_{DateTime.Now:yyyyMMdd_HHmm}.zip";
+            return File(ms.ToArray(), "application/zip", zipFileName);
         }
 
         // POST: Prefeituras/ToggleRecebido/5

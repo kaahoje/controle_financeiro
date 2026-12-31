@@ -23,7 +23,7 @@ $offline = Join-Path $dst 'app_offline.htm'
 try {
     'Atualizando...' | Set-Content -Path $offline -Encoding UTF8
     Start-Sleep -Seconds 2
-    robocopy $src $dst /E /R:3 /W:2 /NP /NFL /NDL /XD NotasMei /XF app_offline.htm | Out-Null
+    robocopy $src $dst /E /R:3 /W:2 /NP /NFL /NDL /XD NotasMei DeclaracoesMei /XF app_offline.htm | Out-Null
     Write-Output "ROBOCOPY_EXIT=$LASTEXITCODE"
 } finally {
     if (Test-Path $offline) { Remove-Item $offline -Force }
