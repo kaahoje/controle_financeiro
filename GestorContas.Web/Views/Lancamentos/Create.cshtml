@@ -84,6 +84,17 @@
                         </label>
                     </div>
                 </div>
+
+                <!-- Reembolso / Repasse de Terceiros -->
+                <div class="col-12">
+                    <div class="form-check form-switch mt-1">
+                        <input class="form-check-input" type="checkbox" asp-for="EhReembolsoTerceiros" id="modal_reembolso_terceiros" />
+                        <label class="form-check-label fw-bold" for="modal_reembolso_terceiros">
+                            Reembolso / Repasse de Terceiros (Neutro na Renda)
+                            <small class="text-muted fw-normal d-block">Marque quando for ressarcimento, empréstimo familiar ou valor de terceiro transitando pela conta (não soma na renda nem abate categoria de gasto).</small>
+                        </label>
+                    </div>
+                </div>
             </div>
 
             <hr class="my-4">
@@ -184,6 +195,15 @@ else
                                         <label class="form-check-label fw-bold" for="retirada_lucro">
                                             Retirada / Remessa de Lucro (PJ → PF)
                                             <small class="text-muted fw-normal d-block">Marque quando for retirada de lucro ou gasto pessoal pago na conta PJ (não entra como despesa dedutível do MEI).</small>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check form-switch mt-1">
+                                        <input class="form-check-input" type="checkbox" asp-for="EhReembolsoTerceiros" id="reembolso_terceiros" />
+                                        <label class="form-check-label fw-bold" for="reembolso_terceiros">
+                                            Reembolso / Repasse de Terceiros (Neutro na Renda)
+                                            <small class="text-muted fw-normal d-block">Marque quando for ressarcimento, empréstimo familiar ou valor de terceiro transitando pela conta (não soma na renda nem abate categoria de gasto).</small>
                                         </label>
                                     </div>
                                 </div>

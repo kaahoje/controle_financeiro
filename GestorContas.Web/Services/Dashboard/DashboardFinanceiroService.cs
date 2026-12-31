@@ -175,34 +175,95 @@ namespace GestorContas.Web.Services.Dashboard
                     : null
             };
 
-            // 2. Fluxo de Caixa Operacional (excluindo contas de terceiros e transferências internas)
+            // 2. Fluxo de Caixa Operacional (excluindo contas de terceiros, transferências internas e reembolsos neutros; estornos abatem a despesa)
             bool EhLancamentoProprio(Lancamento l) =>
                 contasPorId.TryGetValue(l.ContaId, out var ct) && ct.ConsiderarNoDiagnostico;
 
+            Categoria? ObterCategoria(Lancamento l) =>
+                l.Categoria ?? (categoriasPorId.TryGetValue(l.CategoriaId, out var c) ? c : null);
+
             bool EhTransferencia(Lancamento l) =>
-                l.Categoria?.ParaTransferencia == true ||
-                (categoriasPorId.TryGetValue(l.CategoriaId, out var cat) && cat.ParaTransferencia);
+                ObterCategoria(l)?.ParaTransferencia == true;
+
+            bool EhFluxoNeutroTerceiros(Lancamento l) =>
+                !EhTransferencia(l) &&
+                (l.EhReembolsoTerceiros || ObterCategoria(l)?.TipoFluxo == TipoFluxoCategoria.ReembolsoOuRepasseTerceiros);
+
+            bool EhReceitaPropria(Lancamento l) =>
+                !EhTransferencia(l) && !EhFluxoNeutroTerceiros(l) &&
+                l.Tipo == TipoLancamento.Entrada &&
+                ObterCategoria(l)?.TipoFluxo == TipoFluxoCategoria.ReceitaOperacional;
+
+            bool EhEstornoDespesa(Lancamento l) =>
+                !EhTransferencia(l) && !EhFluxoNeutroTerceiros(l) &&
+                l.Tipo == TipoLancamento.Entrada &&
+                (ObterCategoria(l)?.TipoFluxo ?? TipoFluxoCategoria.DespesaOperacional) == TipoFluxoCategoria.DespesaOperacional;
+
+            bool EhDespesaBrutaPropria(Lancamento l) =>
+                !EhTransferencia(l) && !EhFluxoNeutroTerceiros(l) &&
+                l.Tipo == TipoLancamento.Saida;
+
+            (decimal EntradasProprias,
+             decimal SaidasLiquidas,
+             decimal EstornosAbatidos,
+             decimal ReembolsosLiquidos,
+             List<(int CategoriaId, string Nome, decimal Liquido, decimal Bruto, decimal Abatimento, int QuantidadeSaidas)> CategoriasLiquidas)
+            ConsolidarPeriodoOperacional(DateTime ini, DateTime fim)
+            {
+                var movs = lancamentos
+                    .Where(l => l.Data >= ini && l.Data <= fim && EhLancamentoProprio(l))
+                    .ToList();
+
+                var entProprias = movs.Where(EhReceitaPropria).Sum(l => l.Valor);
+
+                var catGrupos = movs
+                    .Where(l => EhDespesaBrutaPropria(l) || EhEstornoDespesa(l))
+                    .GroupBy(l => new
+                    {
+                        l.CategoriaId,
+                        Nome = ObterCategoria(l)?.Nome ?? "Sem Categoria"
+                    })
+                    .Select(g =>
+                    {
+                        var bruto = g.Where(x => x.Tipo == TipoLancamento.Saida).Sum(x => x.Valor);
+                        var estornos = g.Where(x => x.Tipo == TipoLancamento.Entrada).Sum(x => x.Valor);
+                        var abatimento = Math.Min(bruto, estornos);
+                        var liquido = bruto - abatimento;
+                        var excedente = estornos - abatimento;
+                        var qtdSaidas = g.Count(x => x.Tipo == TipoLancamento.Saida);
+                        return (g.Key.CategoriaId, g.Key.Nome, Liquido: liquido, Bruto: bruto, Abatimento: abatimento, Excedente: excedente, QuantidadeSaidas: qtdSaidas);
+                    })
+                    .ToList();
+
+                var saiLiquidas = catGrupos.Sum(c => c.Liquido);
+                var estAbatidos = catGrupos.Sum(c => c.Abatimento);
+                var reembLiquidos = movs
+                    .Where(EhFluxoNeutroTerceiros)
+                    .Sum(l => l.Tipo == TipoLancamento.Entrada ? l.Valor : -l.Valor)
+                    + catGrupos.Sum(c => c.Excedente);
+
+                var lista = catGrupos
+                    .Select(c => (c.CategoriaId, c.Nome, c.Liquido, c.Bruto, c.Abatimento, c.QuantidadeSaidas))
+                    .ToList();
+
+                return (entProprias, saiLiquidas, estAbatidos, reembLiquidos, lista);
+            }
 
             var lancamentosPropriosMes = lancamentos
                 .Where(l => l.Data >= inicioMes && l.Data <= fimMes && EhLancamentoProprio(l))
                 .ToList();
 
-            var operacionaisMes = lancamentosPropriosMes
-                .Where(l => !EhTransferencia(l))
-                .ToList();
-
-            var entradasMes = operacionaisMes.Where(l => l.Tipo == TipoLancamento.Entrada).Sum(l => l.Valor);
-            var saidasMes = operacionaisMes.Where(l => l.Tipo == TipoLancamento.Saida).Sum(l => l.Valor);
+            var consolidadoMes = ConsolidarPeriodoOperacional(inicioMes, fimMes);
+            var entradasMes = consolidadoMes.EntradasProprias;
+            var saidasMes = consolidadoMes.SaidasLiquidas;
             var fluxoLivreMes = entradasMes - saidasMes;
 
             dashboard.ResumoMensal.TotalEntradas = entradasMes;
             dashboard.ResumoMensal.TotalSaidas = saidasMes;
 
-            var operacionaisMesAnt = lancamentos
-                .Where(l => l.Data >= inicioMesAnterior && l.Data <= fimMesAnterior && EhLancamentoProprio(l) && !EhTransferencia(l))
-                .ToList();
-            var entradasMesAnt = operacionaisMesAnt.Where(l => l.Tipo == TipoLancamento.Entrada).Sum(l => l.Valor);
-            var saidasMesAnt = operacionaisMesAnt.Where(l => l.Tipo == TipoLancamento.Saida).Sum(l => l.Valor);
+            var consolidadoMesAnt = ConsolidarPeriodoOperacional(inicioMesAnterior, fimMesAnterior);
+            var entradasMesAnt = consolidadoMesAnt.EntradasProprias;
+            var saidasMesAnt = consolidadoMesAnt.SaidasLiquidas;
 
             // Aportes brutos para contas de investimento (Renda Fixa / Variável) no mês
             var aportesInvestimentoMes = lancamentosPropriosMes
@@ -245,13 +306,9 @@ namespace GestorContas.Web.Services.Dashboard
             {
                 var ini = inicioMes.AddMonths(-i);
                 var fim = ini.AddMonths(1).AddDays(-1);
-                var op = lancamentos
-                    .Where(l => l.Data >= ini && l.Data <= fim && EhLancamentoProprio(l) && !EhTransferencia(l))
-                    .ToList();
-                var ent = op.Where(l => l.Tipo == TipoLancamento.Entrada).Sum(l => l.Valor);
-                var sai = op.Where(l => l.Tipo == TipoLancamento.Saida).Sum(l => l.Valor);
+                var cons = ConsolidarPeriodoOperacional(ini, fim);
                 var pl = CalcularPatrimonioLiquidoNaData(contas, lancamentosPorConta, fim);
-                serie12Meses.Add((ini, ent, sai, pl));
+                serie12Meses.Add((ini, cons.EntradasProprias, cons.SaidasLiquidas, pl));
             }
 
             // Janela de 6 meses encerrada no mês selecionado (apenas meses com movimentação; se nenhum, usa o mês atual)
@@ -278,6 +335,8 @@ namespace GestorContas.Web.Services.Dashboard
                 EntradasOperacionais = entradasMes,
                 SaidasOperacionais = saidasMes,
                 FluxoCaixaLivre = fluxoLivreMes,
+                TotalEstornosAbatidosMes = consolidadoMes.EstornosAbatidos,
+                SaldoReembolsosTerceirosMes = consolidadoMes.ReembolsosLiquidos,
                 VariacaoEntradasMoMPercentual = CalcularVariacaoPercentual(entradasMes, entradasMesAnt),
                 VariacaoSaidasMoMPercentual = CalcularVariacaoPercentual(saidasMes, saidasMesAnt),
                 TaxaPoupancaPercentual = taxaPoupanca,
@@ -303,27 +362,15 @@ namespace GestorContas.Web.Services.Dashboard
             // 4. Despesas por Categoria, Regra 50/30/20, Pareto 80/20, HHI e Z-Score
             var inicioJanela6MAnt = inicioMes.AddMonths(-6);
             var fimJanela6MAnt = inicioMes.AddDays(-1);
-            var saidas6MAnteriores = lancamentos
+            var movsDespesa6MAnteriores = lancamentos
                 .Where(l => l.Data >= inicioJanela6MAnt && l.Data <= fimJanela6MAnt
-                            && l.Tipo == TipoLancamento.Saida
-                            && EhLancamentoProprio(l) && !EhTransferencia(l))
+                            && EhLancamentoProprio(l)
+                            && (EhDespesaBrutaPropria(l) || EhEstornoDespesa(l)))
                 .ToList();
 
-            var gruposMes = operacionaisMes
-                .Where(l => l.Tipo == TipoLancamento.Saida)
-                .GroupBy(l => new
-                {
-                    l.CategoriaId,
-                    Nome = l.Categoria?.Nome ?? "Sem Categoria"
-                })
-                .Select(g => new
-                {
-                    g.Key.CategoriaId,
-                    g.Key.Nome,
-                    Total = g.Sum(x => x.Valor),
-                    Quantidade = g.Count()
-                })
-                .OrderByDescending(x => x.Total)
+            var gruposMes = consolidadoMes.CategoriasLiquidas
+                .Where(c => c.Liquido > 0)
+                .OrderByDescending(c => c.Liquido)
                 .ToList();
 
             var listaCategorias = new List<CategoriaResumoViewModel>();
@@ -335,7 +382,7 @@ namespace GestorContas.Web.Services.Dashboard
 
             foreach (var item in gruposMes)
             {
-                var pct = saidasMes > 0 ? (item.Total / saidasMes) * 100m : 0m;
+                var pct = saidasMes > 0 ? (item.Liquido / saidasMes) * 100m : 0m;
                 acumuladoPareto += pct;
                 somaQuadradosHhiDespesas += pct * pct;
 
@@ -348,35 +395,39 @@ namespace GestorContas.Web.Services.Dashboard
                     : NaturezaOrcamentariaCategoria.Flexivel;
 
                 if (naturezaEnum == NaturezaOrcamentariaCategoria.Essencial)
-                    totalEssenciais += item.Total;
+                    totalEssenciais += item.Liquido;
                 else
-                    totalFlexiveis += item.Total;
+                    totalFlexiveis += item.Liquido;
 
-                // Série histórica de 6 meses anteriores desta categoria (incluindo zeros nos meses ativos)
+                // Série histórica de 6 meses anteriores desta categoria (líquida de estornos)
                 var totaisMensaisCat = new List<decimal>();
                 for (int m = 6; m >= 1; m--)
                 {
                     var iniM = inicioMes.AddMonths(-m);
                     var fimM = iniM.AddMonths(1).AddDays(-1);
-                    var somaM = saidas6MAnteriores
+                    var movsCatM = movsDespesa6MAnteriores
                         .Where(l => l.CategoriaId == item.CategoriaId && l.Data >= iniM && l.Data <= fimM)
-                        .Sum(l => l.Valor);
-                    totaisMensaisCat.Add(somaM);
+                        .ToList();
+                    var brutoM = movsCatM.Where(l => l.Tipo == TipoLancamento.Saida).Sum(l => l.Valor);
+                    var estornoM = movsCatM.Where(l => l.Tipo == TipoLancamento.Entrada).Sum(l => l.Valor);
+                    totaisMensaisCat.Add(Math.Max(0m, brutoM - estornoM));
                 }
 
                 var mesesComGastoCat = totaisMensaisCat.Where(v => v > 0).ToList();
                 var media6MCat = mesesComGastoCat.Any() ? totaisMensaisCat.Average() : 0m;
                 var sigmaCat = CalcularDesvioPadrao(totaisMensaisCat);
-                var zScore = sigmaCat > 0 ? Math.Round((item.Total - media6MCat) / sigmaCat, 2) : 0m;
-                var variacaoVsMedia = media6MCat > 0 ? Math.Round(((item.Total - media6MCat) / media6MCat) * 100m, 1) : 0m;
-                var isAnomalia = item.Total >= 100m && media6MCat > 0m && (zScore >= 1.25m || variacaoVsMedia >= 35m);
+                var zScore = sigmaCat > 0 ? Math.Round((item.Liquido - media6MCat) / sigmaCat, 2) : 0m;
+                var variacaoVsMedia = media6MCat > 0 ? Math.Round(((item.Liquido - media6MCat) / media6MCat) * 100m, 1) : 0m;
+                var isAnomalia = item.Liquido >= 100m && media6MCat > 0m && (zScore >= 1.25m || variacaoVsMedia >= 35m);
 
                 listaCategorias.Add(new CategoriaResumoViewModel
                 {
                     CategoriaId = item.CategoriaId,
                     CategoriaNome = item.Nome,
-                    Total = item.Total,
-                    QuantidadeLancamentos = item.Quantidade,
+                    Total = item.Liquido,
+                    TotalBruto = item.Bruto,
+                    TotalEstornos = item.Abatimento,
+                    QuantidadeLancamentos = item.QuantidadeSaidas,
                     PercentualDoTotal = Math.Round(pct, 1),
                     PercentualAcumuladoPareto = Math.Min(100m, Math.Round(acumuladoPareto, 1)),
                     Media6Meses = Math.Round(media6MCat, 2),
@@ -400,12 +451,11 @@ namespace GestorContas.Web.Services.Dashboard
                 GrauRigidezOrcamentariaPercentual = saidasMes > 0 ? Math.Round((totalEssenciais / saidasMes) * 100m, 1) : 0m
             };
 
-            // HHI de Receitas (últimos 6 meses por categoria de entrada)
+            // HHI de Receitas (últimos 6 meses por categoria de entrada própria)
             var inicio6MIncluso = inicioMes.AddMonths(-5);
             var entradas6MCat = lancamentos
                 .Where(l => l.Data >= inicio6MIncluso && l.Data <= fimMes
-                            && l.Tipo == TipoLancamento.Entrada
-                            && EhLancamentoProprio(l) && !EhTransferencia(l))
+                            && EhLancamentoProprio(l) && EhReceitaPropria(l))
                 .GroupBy(l => l.CategoriaId)
                 .Select(g => g.Sum(x => x.Valor))
                 .ToList();

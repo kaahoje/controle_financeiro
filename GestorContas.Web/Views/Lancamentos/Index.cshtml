@@ -228,6 +228,18 @@
                                             {
                                                 <span class="badge bg-warning text-dark ms-1" title="Existe outro lançamento idêntico no mesmo dia (mesmo valor, tipo e conta)"><i class="bi bi-exclamation-triangle-fill"></i> Duplicado</span>
                                             }
+                                            @if (item.EhReembolsoTerceiros || item.Categoria?.TipoFluxo == TipoFluxoCategoria.ReembolsoOuRepasseTerceiros)
+                                            {
+                                                <span class="badge bg-dark-subtle text-dark border ms-1" title="Reembolso / Repasse de Terceiros (neutro na renda operacional)">
+                                                    Reembolso 3º
+                                                </span>
+                                            }
+                                            else if (item.Tipo == TipoLancamento.Entrada && item.Categoria != null && !item.Categoria.ParaTransferencia && item.Categoria.TipoFluxo == TipoFluxoCategoria.DespesaOperacional)
+                                            {
+                                                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle ms-1" title="Estorno / Desconto que abate o total líquido da categoria na Matriz">
+                                                    Estorno / Desconto
+                                                </span>
+                                            }
                                         </td>
                                         <td>
                                             <span class="badge bg-info">

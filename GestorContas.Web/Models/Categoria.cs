@@ -14,6 +14,9 @@ namespace GestorContas.Web.Models
         [Display(Name = "Nome")]
         public string Nome { get; set; }
 
+        [Display(Name = "Papel Contábil no Fluxo")]
+        public TipoFluxoCategoria TipoFluxo { get; set; } = TipoFluxoCategoria.DespesaOperacional;
+
         [Display(Name = "Natureza Orçamentária (50/30/20)")]
         public NaturezaOrcamentariaCategoria NaturezaOrcamentaria { get; set; } = NaturezaOrcamentariaCategoria.Flexivel;
 

@@ -20,6 +20,13 @@
                 </div>
                 <div class="col-12">
                     <div class="form-floating">
+                        <select asp-for="TipoFluxo" class="form-select" id="modal_edit_cat_tipo_fluxo"
+                                asp-items="Html.GetEnumSelectList<GestorContas.Web.Models.Enums.TipoFluxoCategoria>()"></select>
+                        <label asp-for="TipoFluxo"><i class="bi bi-diagram-3-fill"></i> Papel Contábil no Fluxo</label>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="form-floating">
                         <select asp-for="NaturezaOrcamentaria" class="form-select" id="modal_edit_cat_natureza"
                                 asp-items="Html.GetEnumSelectList<GestorContas.Web.Models.Enums.NaturezaOrcamentariaCategoria>()"></select>
                         <label asp-for="NaturezaOrcamentaria"><i class="bi bi-pie-chart-fill"></i> Natureza Orçamentária (Regra 50/30/20)</label>
@@ -70,6 +77,13 @@ else
                                         <input asp-for="Nome" class="form-control" id="nome" placeholder="Nome" autofocus />
                                         <label asp-for="Nome">Nome</label>
                                         <span asp-validation-for="Nome" class="text-danger"></span>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-floating">
+                                        <select asp-for="TipoFluxo" class="form-select" id="tipoFluxo"
+                                                asp-items="Html.GetEnumSelectList<GestorContas.Web.Models.Enums.TipoFluxoCategoria>()"></select>
+                                        <label asp-for="TipoFluxo">Papel Contábil no Fluxo</label>
                                     </div>
                                 </div>
                                 <div class="col-12">

@@ -45,6 +45,8 @@ namespace GestorContas.Web.Models.ViewModels
         public decimal EntradasOperacionais { get; set; }
         public decimal SaidasOperacionais { get; set; }
         public decimal FluxoCaixaLivre { get; set; }
+        public decimal TotalEstornosAbatidosMes { get; set; }
+        public decimal SaldoReembolsosTerceirosMes { get; set; }
 
         public decimal VariacaoEntradasMoMPercentual { get; set; }
         public decimal VariacaoSaidasMoMPercentual { get; set; }

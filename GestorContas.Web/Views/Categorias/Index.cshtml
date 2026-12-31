@@ -77,6 +77,18 @@
                                                     <i class="bi bi-arrow-left-right"></i> Transferência Interna
                                                 </span>
                                             }
+                                            else if (item.TipoFluxo == GestorContas.Web.Models.Enums.TipoFluxoCategoria.ReceitaOperacional)
+                                            {
+                                                <span class="badge bg-success" title="Soma na Renda Operacional">
+                                                    Receita Própria
+                                                </span>
+                                            }
+                                            else if (item.TipoFluxo == GestorContas.Web.Models.Enums.TipoFluxoCategoria.ReembolsoOuRepasseTerceiros)
+                                            {
+                                                <span class="badge bg-dark" title="Movimentação neutra de terceiros (fora da renda e das despesas)">
+                                                    Reembolso / Terceiros (Neutro)
+                                                </span>
+                                            }
                                             else if (item.NaturezaOrcamentaria == GestorContas.Web.Models.Enums.NaturezaOrcamentariaCategoria.Essencial)
                                             {
                                                 <span class="badge bg-primary" title="Regra 50/30/20: Necessidades e custos estruturais">

@@ -6,6 +6,8 @@ namespace GestorContas.Web.Models.ViewModels
         public int CategoriaId { get; set; }
         public string CategoriaNome { get; set; } = string.Empty;
         public decimal Total { get; set; }
+        public decimal TotalBruto { get; set; }
+        public decimal TotalEstornos { get; set; }
 
         public int QuantidadeLancamentos { get; set; }
         public decimal PercentualDoTotal { get; set; }

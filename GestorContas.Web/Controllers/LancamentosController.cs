@@ -161,7 +161,7 @@ namespace GestorContas.Web.Controllers
         // POST: Lancamentos/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Tipo,Data,CategoriaId,ContaId,EhRetiradaLucro")] Lancamento lancamento)
+        public async Task<IActionResult> Create([Bind("Id,Descricao,Valor,Tipo,Data,CategoriaId,ContaId,EhRetiradaLucro,EhReembolsoTerceiros")] Lancamento lancamento)
         {
             if (ModelState.IsValid)
             {
@@ -208,7 +208,7 @@ namespace GestorContas.Web.Controllers
         // POST: Lancamentos/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Tipo,Data,CategoriaId,ContaId,EhRetiradaLucro")] Lancamento lancamento)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Descricao,Valor,Tipo,Data,CategoriaId,ContaId,EhRetiradaLucro,EhReembolsoTerceiros")] Lancamento lancamento)
         {
             if (id != lancamento.Id)
             {
@@ -377,20 +377,23 @@ namespace GestorContas.Web.Controllers
             var lancamentos = await _context.Lancamentos
                 .Include(l => l.Conta)
                 .Include(l => l.Categoria)
-                .Where(l => l.CategoriaId == categoriaId && l.Data >= primeiroDiaMes && l.Data <= ultimoDiaMes)
+                .Where(l => l.CategoriaId == categoriaId
+                            && l.Data >= primeiroDiaMes && l.Data <= ultimoDiaMes
+                            && !l.EhReembolsoTerceiros
+                            && (l.Conta == null || l.Conta.ConsiderarNoDiagnostico))
                 .OrderByDescending(l => l.Data)
                 .ToListAsync();
 
             var viewModel = new LancamentosAgrupadosViewModel
             {
                 CategoriaNome = (await _context.Categorias.FindAsync(categoriaId))?.Nome,
-                TotalGeral = lancamentos.Sum(l => l.Valor),
+                TotalGeral = lancamentos.Sum(l => l.Tipo == TipoLancamento.Saida ? l.Valor : -l.Valor),
                 GruposPorConta = lancamentos
                     .GroupBy(l => l.Conta?.Nome ?? "Sem Conta")
                     .Select(g => new GrupoContaViewModel
                     {
                         ContaNome = g.Key,
-                        TotalConta = g.Sum(l => l.Valor),
+                        TotalConta = g.Sum(l => l.Tipo == TipoLancamento.Saida ? l.Valor : -l.Valor),
                         Lancamentos = g.ToList()
                     })
                     .OrderBy(x => x.ContaNome)

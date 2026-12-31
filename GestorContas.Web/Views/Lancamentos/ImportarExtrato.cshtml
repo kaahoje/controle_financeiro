@@ -88,6 +88,7 @@
                                         <th style="width: 110px;">Tipo</th>
                                         <th style="width: 200px;">Categoria</th>
                                         <th style="width: 115px;" class="text-center" title="Retirada / Remessa de Lucro (PJ → PF)">Retirada PJ→PF</th>
+                                        <th style="width: 105px;" class="text-center" title="Reembolso / Repasse de Terceiros (Neutro na Renda)">Reembolso 3º</th>
                                         <th style="width: 130px;">Status</th>
                                         <th style="width: 70px;" class="text-center">Ações</th>
                                     </tr>
@@ -592,6 +593,11 @@
                             <input type="checkbox" class="form-check-input item-retirada-lucro" title="Marcar como Retirada / Remessa de Lucro (PJ → PF)" tabindex="-1">
                         </div>
                     </td>
+                    <td class="text-center">
+                        <div class="form-check form-switch d-inline-flex justify-content-center mb-0">
+                            <input type="checkbox" class="form-check-input item-reembolso-terceiros" title="Marcar como Reembolso / Repasse de Terceiros (Neutro na Renda)" tabindex="-1">
+                        </div>
+                    </td>
                     <td>
                         ${l.status === 'duplicado' 
                             ? `<span class="badge bg-warning text-dark" title="Já cadastrado na base: ${l.descricaoDb || ''}"><i class="bi bi-exclamation-triangle-fill me-1"></i>Duplicado</span>` 
@@ -719,7 +725,8 @@
                         Tipo: parseInt(row.querySelector('.item-tipo').value),
                         CategoriaId: parseInt(row.querySelector('.item-categoria').value),
                         ContaId: contaId,
-                        EhRetiradaLucro: Boolean(row.querySelector('.item-retirada-lucro')?.checked)
+                        EhRetiradaLucro: Boolean(row.querySelector('.item-retirada-lucro')?.checked),
+                        EhReembolsoTerceiros: Boolean(row.querySelector('.item-reembolso-terceiros')?.checked)
                     });
                 }
             });

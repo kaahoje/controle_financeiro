@@ -52,5 +52,8 @@ namespace GestorContas.Web.Models
 
         [Display(Name = "Retirada / Remessa de Lucro (PJ → PF)")]
         public bool EhRetiradaLucro { get; set; } = false;
+
+        [Display(Name = "Reembolso / Repasse de Terceiros (Neutro na Renda)")]
+        public bool EhReembolsoTerceiros { get; set; } = false;
     }
 }

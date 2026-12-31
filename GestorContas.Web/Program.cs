@@ -208,6 +208,41 @@ using (var scope = app.Services.CreateScope())
             context.Database.ExecuteSqlRaw("UPDATE Categorias SET EhImpostoMei = 1 WHERE Id = 20;");
         }
 
+        // Coluna TipoFluxo em Categorias (1=DespesaOperacional, 2=ReceitaOperacional, 3=ReembolsoOuRepasseTerceiros)
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT TipoFluxo FROM Categorias LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE Categorias ADD COLUMN TipoFluxo INTEGER NOT NULL DEFAULT 1;");
+            context.Database.ExecuteSqlRaw("UPDATE Categorias SET TipoFluxo = 2 WHERE Id IN (1, 26);");
+        }
+
+        if (!context.Categorias.Any(c => c.TipoFluxo == GestorContas.Web.Models.Enums.TipoFluxoCategoria.ReembolsoOuRepasseTerceiros))
+        {
+            context.Categorias.Add(new GestorContas.Web.Models.Categoria
+            {
+                Nome = "REEMBOLSO / REPASSE DE TERCEIROS",
+                TipoFluxo = GestorContas.Web.Models.Enums.TipoFluxoCategoria.ReembolsoOuRepasseTerceiros,
+                NaturezaOrcamentaria = GestorContas.Web.Models.Enums.NaturezaOrcamentariaCategoria.Flexivel,
+                ParaTransferencia = false,
+                EhImpostoMei = false
+            });
+            context.SaveChanges();
+        }
+
+        // Coluna EhReembolsoTerceiros em Lancamentos (migração idempotente + saneamento de repasses de terceiros 2026)
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT EhReembolsoTerceiros FROM Lancamentos LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE Lancamentos ADD COLUMN EhReembolsoTerceiros INTEGER NOT NULL DEFAULT 0;");
+            context.Database.ExecuteSqlRaw("UPDATE Lancamentos SET EhReembolsoTerceiros = 1 WHERE Id IN (62, 71, 93, 191, 392, 400, 412, 415, 542, 543, 561, 571, 572, 604, 651, 687, 946, 947, 950, 968, 1013);");
+        }
+
         // Colunas tipadas em Contas: ClassePatrimonial (1=Liquidez, 2=RendaFixa, 3=VariavelCripto, 4=PassivoCredito) e Titularidade (1=PF, 2=PJ)
         try
         {

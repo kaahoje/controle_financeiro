@@ -107,7 +107,7 @@ namespace GestorContas.Web.Data
 
             // Seed initial data for Categorias
             modelBuilder.Entity<Categoria>().HasData(
-                new Categoria { Id = 1, Nome = "Salário", NaturezaOrcamentaria = Models.Enums.NaturezaOrcamentariaCategoria.Essencial },
+                new Categoria { Id = 1, Nome = "Salário", TipoFluxo = Models.Enums.TipoFluxoCategoria.ReceitaOperacional, NaturezaOrcamentaria = Models.Enums.NaturezaOrcamentariaCategoria.Essencial },
                 new Categoria { Id = 2, Nome = "Aluguel", NaturezaOrcamentaria = Models.Enums.NaturezaOrcamentariaCategoria.Essencial },
                 new Categoria { Id = 3, Nome = "Energia", NaturezaOrcamentaria = Models.Enums.NaturezaOrcamentariaCategoria.Essencial },
                 new Categoria { Id = 4, Nome = "Água", NaturezaOrcamentaria = Models.Enums.NaturezaOrcamentariaCategoria.Essencial },

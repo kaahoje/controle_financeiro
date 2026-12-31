@@ -206,8 +206,17 @@
                 </div>
                 <div class="d-flex justify-content-between small mb-2 cf-num">
                     <span class="text-success fw-semibold"><i class="bi bi-arrow-up-short"></i>@ef.EntradasOperacionais.ToString("C")</span>
-                    <span class="text-danger fw-semibold"><i class="bi bi-arrow-down-short"></i>@ef.SaidasOperacionais.ToString("C")</span>
+                    <span class="text-danger fw-semibold" title="@(ef.TotalEstornosAbatidosMes > 0 ? $"Saídas líquidas após abater {ef.TotalEstornosAbatidosMes:C} em estornos/descontos" : "Saídas operacionais do mês")">
+                        <i class="bi bi-arrow-down-short"></i>@ef.SaidasOperacionais.ToString("C")
+                    </span>
                 </div>
+                @if (ef.SaldoReembolsosTerceirosMes != 0m)
+                {
+                    <div class="d-flex justify-content-between align-items-center small text-muted mb-1 cf-num" style="font-size: 0.72rem;" title="Movimentações neutras de terceiros isoladas da renda operacional">
+                        <span>Reembolsos/Terceiros: <strong>@(ef.SaldoReembolsosTerceirosMes > 0 ? "+" : "")@ef.SaldoReembolsosTerceirosMes.ToString("C")</strong></span>
+                        <span>Caixa: <strong>@((ef.FluxoCaixaLivre + ef.SaldoReembolsosTerceirosMes).ToString("C"))</strong></span>
+                    </div>
+                }
                 <div class="d-flex justify-content-between align-items-center pt-2 border-top small" style="font-size: 0.75rem;">
                     <span class="text-muted">Índice de Cobertura</span>
                     <span class="cf-pill @(ef.IndiceCoberturaOperacional >= 1.25m ? "cf-badge-emerald" : (ef.IndiceCoberturaOperacional >= 1m ? "cf-badge-amber" : "cf-badge-red")) cf-num">
@@ -663,6 +672,13 @@
                                     <span class="cf-pill @(item.Natureza == GestorContas.Web.Models.Enums.NaturezaOrcamentariaCategoria.Essencial ? "cf-badge-blue" : "cf-badge-slate")" style="font-size: 0.67rem;">
                                         @item.NaturezaOrcamentaria
                                     </span>
+                                    @if (item.TotalEstornos > 0m)
+                                    {
+                                        <span class="cf-pill cf-badge-emerald" style="font-size: 0.67rem;"
+                                              title="Bruto: @item.TotalBruto.ToString("C") − Estornos/Descontos: @item.TotalEstornos.ToString("C")">
+                                            Estorno -@item.TotalEstornos.ToString("C")
+                                        </span>
+                                    }
                                     @if (item.IsNucleoPareto80)
                                     {
                                         <span class="cf-pill cf-badge-purple" style="font-size: 0.67rem;" title="Compõe os 80% principais gastos do mês">

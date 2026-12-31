@@ -195,6 +195,9 @@ namespace GestorContas.Web.Services.Diagnostico
             // 5. Suspeitas de Erro de Sinal / Descrição divergente
             foreach (var l in todosLancamentos)
             {
+                if (l.EhReembolsoTerceiros) continue;
+                if (l.Tipo == TipoLancamento.Entrada && l.Categoria?.TipoFluxo == TipoFluxoCategoria.DespesaOperacional) continue;
+
                 var descUpper = (l.Descricao + " " + (l.DescricaoNoExtrato ?? "")).ToUpperInvariant();
 
                 if (l.Tipo == TipoLancamento.Saida && (descUpper.Contains("RENDIMENTO") || descUpper.Contains("RESGATE") || descUpper.Contains("ESTORNO") || descUpper.Contains("PIX RECEBIDO")))

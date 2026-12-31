@@ -34,7 +34,13 @@
                     {
                         <tr>
                             <td class="ps-3 small">@lancamento.Data.ToShortDateString()</td>
-                            <td>@lancamento.Descricao</td>
+                            <td>
+                                @lancamento.Descricao
+                                @if (lancamento.Tipo == GestorContas.Web.Models.Enums.TipoLancamento.Entrada)
+                                {
+                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle ms-1">Estorno / Desconto</span>
+                                }
+                            </td>
                             <td class="text-end pe-3 fw-semibold @(lancamento.Tipo == GestorContas.Web.Models.Enums.TipoLancamento.Saida ? "text-danger" : "text-success")">
                                 @(lancamento.Tipo == GestorContas.Web.Models.Enums.TipoLancamento.Saida ? "-" : "+") @lancamento.Valor.ToString("C")
                             </td>
@@ -47,7 +53,7 @@
 </div>
 <div class="modal-footer bg-light d-flex justify-content-between align-items-center">
     <div>
-        <span class="text-muted small text-uppercase fw-bold">Total Geral da Categoria:</span>
+        <span class="text-muted small text-uppercase fw-bold">Total Líquido da Categoria:</span>
         <span class="fs-5 fw-bold text-danger ms-2">@Model.TotalGeral.ToString("C")</span>
     </div>
     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
