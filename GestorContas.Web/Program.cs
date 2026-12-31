@@ -243,6 +243,26 @@ using (var scope = app.Services.CreateScope())
             context.Database.ExecuteSqlRaw("UPDATE Lancamentos SET EhReembolsoTerceiros = 1 WHERE Id IN (62, 71, 93, 191, 392, 400, 412, 415, 542, 543, 561, 571, 572, 604, 651, 687, 946, 947, 950, 968, 1013);");
         }
 
+        // Controle de migrações únicas de dados (não sobrescreve edições manuais futuras do usuário)
+        context.Database.ExecuteSqlRaw(@"
+            CREATE TABLE IF NOT EXISTS AppDataMigrations (
+                Codigo TEXT PRIMARY KEY,
+                DataAplicacao TEXT NOT NULL
+            );
+        ");
+        var connMigr = context.Database.GetDbConnection();
+        if (connMigr.State != System.Data.ConnectionState.Open) connMigr.Open();
+        using (var cmdCheck = connMigr.CreateCommand())
+        {
+            cmdCheck.CommandText = "SELECT COUNT(1) FROM AppDataMigrations WHERE Codigo = '20261231_RepassesSaidaTerceiros_v1';";
+            var jaAplicada = Convert.ToInt32(cmdCheck.ExecuteScalar()) > 0;
+            if (!jaAplicada)
+            {
+                context.Database.ExecuteSqlRaw("UPDATE Lancamentos SET EhReembolsoTerceiros = 1 WHERE Id IN (377, 378, 379, 380, 381, 560, 653, 1017);");
+                context.Database.ExecuteSqlRaw("INSERT INTO AppDataMigrations (Codigo, DataAplicacao) VALUES ('20261231_RepassesSaidaTerceiros_v1', datetime('now'));");
+            }
+        }
+
         // Colunas tipadas em Contas: ClassePatrimonial (1=Liquidez, 2=RendaFixa, 3=VariavelCripto, 4=PassivoCredito) e Titularidade (1=PF, 2=PJ)
         try
         {

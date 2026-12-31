@@ -205,6 +205,9 @@ namespace GestorContas.Web.Services.Dashboard
 
             (decimal EntradasProprias,
              decimal SaidasLiquidas,
+             decimal SaidasCustoVidaPf,
+             decimal SaidasOperacionaisPj,
+             decimal SaidasRepassesTerceiros,
              decimal EstornosAbatidos,
              decimal ReembolsosLiquidos,
              List<(int CategoriaId, string Nome, decimal Liquido, decimal Bruto, decimal Abatimento, int QuantidadeSaidas)> CategoriasLiquidas)
@@ -236,6 +239,22 @@ namespace GestorContas.Web.Services.Dashboard
                     .ToList();
 
                 var saiLiquidas = catGrupos.Sum(c => c.Liquido);
+                var saiCustoVidaPf = movs
+                    .Where(l => (EhDespesaBrutaPropria(l) || EhEstornoDespesa(l))
+                                && contasPorId.TryGetValue(l.ContaId, out var ctPf)
+                                && ctPf.Titularidade == TitularidadeConta.PessoaFisica)
+                    .GroupBy(l => l.CategoriaId)
+                    .Sum(g =>
+                    {
+                        var b = g.Where(x => x.Tipo == TipoLancamento.Saida).Sum(x => x.Valor);
+                        var e = g.Where(x => x.Tipo == TipoLancamento.Entrada).Sum(x => x.Valor);
+                        return b - Math.Min(b, e);
+                    });
+                var saiOperacionaisPj = Math.Max(0m, saiLiquidas - saiCustoVidaPf);
+                var saiRepassesTerceiros = movs
+                    .Where(l => EhFluxoNeutroTerceiros(l) && l.Tipo == TipoLancamento.Saida)
+                    .Sum(l => l.Valor);
+
                 var estAbatidos = catGrupos.Sum(c => c.Abatimento);
                 var reembLiquidos = movs
                     .Where(EhFluxoNeutroTerceiros)
@@ -246,7 +265,7 @@ namespace GestorContas.Web.Services.Dashboard
                     .Select(c => (c.CategoriaId, c.Nome, c.Liquido, c.Bruto, c.Abatimento, c.QuantidadeSaidas))
                     .ToList();
 
-                return (entProprias, saiLiquidas, estAbatidos, reembLiquidos, lista);
+                return (entProprias, saiLiquidas, saiCustoVidaPf, saiOperacionaisPj, saiRepassesTerceiros, estAbatidos, reembLiquidos, lista);
             }
 
             var lancamentosPropriosMes = lancamentos
@@ -265,16 +284,21 @@ namespace GestorContas.Web.Services.Dashboard
             var entradasMesAnt = consolidadoMesAnt.EntradasProprias;
             var saidasMesAnt = consolidadoMesAnt.SaidasLiquidas;
 
-            // Aportes brutos para contas de investimento (Renda Fixa / Variável) no mês
+            // Aportes brutos, resgates e aportes líquidos para contas de investimento (Renda Fixa / Variável) no mês
+            bool EhContaInvestimento(int contaId) =>
+                contasPorId.TryGetValue(contaId, out var ct) &&
+                (ct.ClassePatrimonial == ClassePatrimonialConta.RendaFixaReserva ||
+                 ct.ClassePatrimonial == ClassePatrimonialConta.RendaVariavelCripto);
+
             var aportesInvestimentoMes = lancamentosPropriosMes
-                .Where(l => l.Tipo == TipoLancamento.Entrada && EhTransferencia(l))
-                .Where(l =>
-                {
-                    if (!contasPorId.TryGetValue(l.ContaId, out var ct)) return false;
-                    return ct.ClassePatrimonial == ClassePatrimonialConta.RendaFixaReserva
-                        || ct.ClassePatrimonial == ClassePatrimonialConta.RendaVariavelCripto;
-                })
+                .Where(l => l.Tipo == TipoLancamento.Entrada && EhTransferencia(l) && EhContaInvestimento(l.ContaId))
                 .Sum(l => l.Valor);
+
+            var resgatesInvestimentoMes = lancamentosPropriosMes
+                .Where(l => l.Tipo == TipoLancamento.Saida && EhTransferencia(l) && EhContaInvestimento(l.ContaId))
+                .Sum(l => l.Valor);
+
+            var aportesInvestimentoLiquidoMes = aportesInvestimentoMes - resgatesInvestimentoMes;
 
             var todasTransferenciasProprias = lancamentos
                 .Where(l => EhLancamentoProprio(l) && EhTransferencia(l))
@@ -301,14 +325,14 @@ namespace GestorContas.Web.Services.Dashboard
                 .ToList();
 
             // 3. Série Histórica de 12 meses (para gráficos, Burn Rate 6M, Volatilidade e HHI de receitas)
-            var serie12Meses = new List<(DateTime Inicio, decimal Entradas, decimal Saidas, decimal Patrimonio)>();
+            var serie12Meses = new List<(DateTime Inicio, decimal Entradas, decimal Saidas, decimal SaidasPf, decimal SaidasPj, decimal RepassesSaida, decimal Patrimonio)>();
             for (int i = 11; i >= 0; i--)
             {
                 var ini = inicioMes.AddMonths(-i);
                 var fim = ini.AddMonths(1).AddDays(-1);
                 var cons = ConsolidarPeriodoOperacional(ini, fim);
                 var pl = CalcularPatrimonioLiquidoNaData(contas, lancamentosPorConta, fim);
-                serie12Meses.Add((ini, cons.EntradasProprias, cons.SaidasLiquidas, pl));
+                serie12Meses.Add((ini, cons.EntradasProprias, cons.SaidasLiquidas, cons.SaidasCustoVidaPf, cons.SaidasOperacionaisPj, cons.SaidasRepassesTerceiros, pl));
             }
 
             // Janela de 6 meses encerrada no mês selecionado (apenas meses com movimentação; se nenhum, usa o mês atual)
@@ -318,7 +342,11 @@ namespace GestorContas.Web.Services.Dashboard
                 mesesComMovimento6M = janela6M;
 
             var receitaMedia6M = mesesComMovimento6M.Average(m => m.Entradas);
-            var burnRate6M = mesesComMovimento6M.Average(m => m.Saidas);
+            var burnRate6M = mesesComMovimento6M.Average(m => m.SaidasPf);
+            if (burnRate6M <= 0m)
+                burnRate6M = mesesComMovimento6M.Average(m => m.Saidas);
+            var burnRatePj6M = mesesComMovimento6M.Average(m => m.SaidasPj);
+            var burnRateRepasses6M = mesesComMovimento6M.Average(m => m.RepassesSaida);
             var desvioReceitas6M = CalcularDesvioPadrao(mesesComMovimento6M.Select(m => m.Entradas).ToList());
             var desvioDespesas6M = CalcularDesvioPadrao(mesesComMovimento6M.Select(m => m.Saidas).ToList());
 
@@ -326,7 +354,11 @@ namespace GestorContas.Web.Services.Dashboard
                 ? Math.Round((fluxoLivreMes / entradasMes) * 100m, 1)
                 : 0m;
             var valorMeta20 = Math.Round(entradasMes * 0.20m, 2);
-            var runwayMeses = burnRate6M > 0 && patrimonioLiquidoFimMes > 0
+            var liquidezDisponivelFimMes = ativosLiquidez + ativosRendaFixa;
+            var runwayMeses = burnRate6M > 0 && liquidezDisponivelFimMes > 0
+                ? Math.Round(liquidezDisponivelFimMes / burnRate6M, 1)
+                : 0m;
+            var runwayPlMeses = burnRate6M > 0 && patrimonioLiquidoFimMes > 0
                 ? Math.Round(patrimonioLiquidoFimMes / burnRate6M, 1)
                 : 0m;
 
@@ -344,15 +376,21 @@ namespace GestorContas.Web.Services.Dashboard
                 ValorMetaPoupanca = valorMeta20,
                 DiferencaParaMeta = fluxoLivreMes - valorMeta20,
                 AportesInvestimentoBrutoMes = aportesInvestimentoMes,
+                ResgatesInvestimentoMes = resgatesInvestimentoMes,
+                AportesInvestimentoLiquidoMes = aportesInvestimentoLiquidoMes,
                 TaxaAporteInvestimentoPercentual = entradasMes > 0
-                    ? Math.Round((aportesInvestimentoMes / entradasMes) * 100m, 1)
+                    ? Math.Round((aportesInvestimentoLiquidoMes / entradasMes) * 100m, 1)
                     : 0m,
                 IndiceCoberturaOperacional = saidasMes > 0
                     ? Math.Round(entradasMes / saidasMes, 2)
                     : (entradasMes > 0 ? 9.99m : 0m),
                 ReceitaMedia6Meses = Math.Round(receitaMedia6M, 2),
                 BurnRateMedio6Meses = Math.Round(burnRate6M, 2),
+                BurnRatePjMedio6Meses = Math.Round(burnRatePj6M, 2),
+                BurnRateRepassesTerceiros6Meses = Math.Round(burnRateRepasses6M, 2),
+                LiquidezDisponivelReserva = liquidezDisponivelFimMes,
                 RunwayMeses = runwayMeses,
+                RunwayPatrimonioLiquidoMeses = runwayPlMeses,
                 ClassificacaoRunway = runwayMeses >= 12m ? "Fortaleza (12m+)" :
                                       runwayMeses >= 6m ? "Sólida (6m–12m)" :
                                       runwayMeses >= 3m ? "Moderada (3m–6m)" :
@@ -881,8 +919,8 @@ namespace GestorContas.Web.Services.Dashboard
                 {
                     Severidade = d.Eficiencia.RunwayMeses >= 6m ? "success" : "info",
                     Icone = "bi-shield-check",
-                    Titulo = $"Autonomia patrimonial de {d.Eficiencia.RunwayMeses:N1} meses",
-                    Descricao = $"Com Burn Rate médio de {d.Eficiencia.BurnRateMedio6Meses:C}/mês, sua reserva cobre {d.Eficiencia.ClassificacaoRunway.ToLowerInvariant()}.",
+                    Titulo = $"Autonomia de liquidez de {d.Eficiencia.RunwayMeses:N1} meses",
+                    Descricao = $"Reserva líquida de {d.Eficiencia.LiquidezDisponivelReserva:C} frente ao Burn Rate próprio de {d.Eficiencia.BurnRateMedio6Meses:C}/mês ({d.Eficiencia.RunwayPatrimonioLiquidoMeses:N1}m pós-passivo).",
                     AcaoTexto = "Ver Carteiras",
                     AcaoUrl = "/Contas"
                 });

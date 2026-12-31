@@ -57,12 +57,18 @@ namespace GestorContas.Web.Models.ViewModels
         public decimal DiferencaParaMeta { get; set; }
 
         public decimal AportesInvestimentoBrutoMes { get; set; }
+        public decimal ResgatesInvestimentoMes { get; set; }
+        public decimal AportesInvestimentoLiquidoMes { get; set; }
         public decimal TaxaAporteInvestimentoPercentual { get; set; }
         public decimal IndiceCoberturaOperacional { get; set; }
 
         public decimal ReceitaMedia6Meses { get; set; }
         public decimal BurnRateMedio6Meses { get; set; }
+        public decimal BurnRatePjMedio6Meses { get; set; }
+        public decimal BurnRateRepassesTerceiros6Meses { get; set; }
+        public decimal LiquidezDisponivelReserva { get; set; }
         public decimal RunwayMeses { get; set; }
+        public decimal RunwayPatrimonioLiquidoMeses { get; set; }
         public string ClassificacaoRunway { get; set; } = "Em construção";
     }
 
