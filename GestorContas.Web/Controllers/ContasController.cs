@@ -31,16 +31,17 @@ namespace GestorContas.Web.Controllers
         // GET: Contas/Create
         public IActionResult Create()
         {
+            var conta = new Conta();
             if (IsAjaxRequest)
-                return PartialView();
+                return PartialView(conta);
 
-            return View();
+            return View(conta);
         }
 
         // POST: Contas/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Nome,Descricao,SaldoInicial,Ativa,ConsiderarNoDiagnostico")] Conta conta)
+        public async Task<IActionResult> Create([Bind("Id,Nome,Descricao,SaldoInicial,DiasToleranciaExtrato,Ativa,ConsiderarNoDiagnostico")] Conta conta)
         {
             if (ModelState.IsValid)
             {
@@ -83,7 +84,7 @@ namespace GestorContas.Web.Controllers
         // POST: Contas/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Nome,Descricao,SaldoInicial,Ativa,ConsiderarNoDiagnostico")] Conta conta)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Nome,Descricao,SaldoInicial,DiasToleranciaExtrato,Ativa,ConsiderarNoDiagnostico")] Conta conta)
         {
             if (id != conta.Id)
             {

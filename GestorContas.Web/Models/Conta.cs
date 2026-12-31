@@ -28,6 +28,10 @@ namespace GestorContas.Web.Models
         [Display(Name = "Considerar no diagnóstico")]
         public bool ConsiderarNoDiagnostico { get; set; } = true;
 
+        [Range(0, 15, ErrorMessage = "O campo {0} deve estar entre {1} e {2} dias")]
+        [Display(Name = "Prazo para registro no extrato (dias)")]
+        public int DiasToleranciaExtrato { get; set; } = 0;
+
         // Navigation property
         public ICollection<Lancamento>? Lancamentos { get; set; }
     }

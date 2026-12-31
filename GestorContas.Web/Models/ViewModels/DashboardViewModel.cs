@@ -90,6 +90,9 @@ namespace GestorContas.Web.Models.ViewModels
 
         public int AnomaliasDetectadasCount { get; set; }
         public decimal DesbalancoTransferenciasMes { get; set; }
+        public decimal DesbalancoBrutoCalendarioMes { get; set; }
+        public int ParesConciliadosToleranciaMesCount { get; set; }
+        public List<string> TransferenciasViradaMesConciliadas { get; set; } = new();
     }
 
     public class GovernancaPjMeiViewModel

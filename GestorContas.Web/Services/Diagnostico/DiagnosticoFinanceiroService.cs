@@ -1,5 +1,6 @@
 using GestorContas.Web.Data;
 using GestorContas.Web.Models.Enums;
+using GestorContas.Web.Services.Conciliacao;
 using GestorContas.Web.Services.Diagnostico.Dtos;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -76,6 +77,7 @@ namespace GestorContas.Web.Services.Diagnostico
                     TotalTransferenciasRecebidas = transfRecebidas,
                     SaldoAtualCalculado = saldoConta,
                     TotalLancamentos = conta.Lancamentos?.Count ?? 0,
+                    DiasToleranciaExtrato = conta.DiasToleranciaExtrato,
                     DataPrimeiroLancamento = lancsConta?.FirstOrDefault()?.Data,
                     DataUltimoLancamento = lancsConta?.LastOrDefault()?.Data
                 });
@@ -140,37 +142,55 @@ namespace GestorContas.Web.Services.Diagnostico
             diagnostico.ResumoGeral.TotalDuplicadosIdentificados = diagnostico.DuplicadosSuspeitos.Sum(x => x.QuantidadeDuplicados - 1);
             diagnostico.ResumoGeral.ValorTotalDuplicados = diagnostico.DuplicadosSuspeitos.Sum(x => x.ImpactoFinanceiro);
 
-            // 4. Detecção de Transferências Atípicas / Não pareadas
+            // 4. Detecção de Transferências Atípicas / Não pareadas (usando Prazo para Registro no Extrato de cada conta)
             var lancamentosTransferencia = todosLancamentos
                 .Where(l => l.Categoria?.ParaTransferencia == true)
                 .ToList();
 
-            foreach (var t in lancamentosTransferencia)
-            {
-                // Verificar se existe um par em outra conta no mesmo dia (ou dia proximo +-1 dia) com o mesmo valor e tipo oposto
-                var temPar = lancamentosTransferencia.Any(outra =>
-                    outra.Id != t.Id &&
-                    outra.ContaId != t.ContaId &&
-                    outra.Valor == t.Valor &&
-                    outra.Tipo != t.Tipo &&
-                    Math.Abs((outra.Data - t.Data).TotalDays) <= 1
-                );
+            var contasPorId = contas.ToDictionary(c => c.Id);
+            var conciliacao = ConciliadorTransferenciasHelper.Conciliar(lancamentosTransferencia, contasPorId);
 
-                if (!temPar)
+            foreach (var t in conciliacao.NaoConciliados)
+            {
+                contasPorId.TryGetValue(t.ContaId, out var contaT);
+                diagnostico.TransferenciasAtipicas.Add(new DiagnosticoTransferenciaAtipicaDto
                 {
-                    diagnostico.TransferenciasAtipicas.Add(new DiagnosticoTransferenciaAtipicaDto
-                    {
-                        Id = t.Id,
-                        Data = t.Data,
-                        Descricao = t.Descricao,
-                        Valor = t.Valor,
-                        Tipo = t.Tipo == TipoLancamento.Entrada ? "Entrada" : "Saída",
-                        ContaNome = t.Conta?.Nome ?? "N/A",
-                        CategoriaNome = t.Categoria?.Nome ?? "N/A",
-                        MotivoAlert = "Transferência sem lançamento correspondente de contrapartida na outra conta."
-                    });
-                }
+                    Id = t.Id,
+                    Data = t.Data,
+                    Descricao = t.Descricao,
+                    Valor = t.Valor,
+                    Tipo = t.Tipo == TipoLancamento.Entrada ? "Entrada" : "Saída",
+                    ContaNome = t.Conta?.Nome ?? "N/A",
+                    CategoriaNome = t.Categoria?.Nome ?? "N/A",
+                    MotivoAlert = $"Sem contrapartida de mesmo valor em outra conta dentro do prazo de extrato configurado (máx. {contaT?.DiasToleranciaExtrato ?? 0}d nesta conta)."
+                });
             }
+
+            diagnostico.TransferenciasConciliadasTolerancia = conciliacao.ParesConciliados
+                .Where(p => p.DiferencaDias > 0)
+                .OrderByDescending(p => p.Saida.Data)
+                .ThenBy(p => p.Saida.Id)
+                .Select(p => new DiagnosticoTransferenciaToleranciaDto
+                {
+                    SaidaId = p.Saida.Id,
+                    DataSaida = p.Saida.Data,
+                    ContaSaidaNome = p.ContaSaidaNome,
+                    DescricaoSaida = p.Saida.Descricao,
+                    EntradaId = p.Entrada.Id,
+                    DataEntrada = p.Entrada.Data,
+                    ContaEntradaNome = p.ContaEntradaNome,
+                    DescricaoEntrada = p.Entrada.Descricao,
+                    Valor = p.Saida.Valor,
+                    DiferencaDias = p.DiferencaDias,
+                    ToleranciaPermitidaDias = p.ToleranciaPermitidaDias,
+                    ContaRegraNome = p.ContaRegraNome,
+                    CruzouViradaMes = p.CruzouViradaMes
+                })
+                .ToList();
+
+            diagnostico.ResumoGeral.DesbalancoEfetivoTransferencias = conciliacao.NaoConciliados
+                .Sum(l => l.Tipo == TipoLancamento.Entrada ? l.Valor : -l.Valor);
+            diagnostico.ResumoGeral.TotalParesConciliadosPorTolerancia = diagnostico.TransferenciasConciliadasTolerancia.Count;
 
             // 5. Suspeitas de Erro de Sinal / Descrição divergente
             foreach (var l in todosLancamentos)
@@ -240,16 +260,25 @@ namespace GestorContas.Web.Services.Diagnostico
                     acumuladoHistorico += (entTotal - saiTotal);
                     acumuladoPuroResultados += resOp;
 
-                    var detalhesLancs = lancsMes.Select(l => new LancamentoDetalheMesDto
+                    var detalhesLancs = lancsMes.Select(l =>
                     {
-                        Id = l.Id,
-                        Data = l.Data,
-                        Descricao = l.Descricao,
-                        Valor = l.Valor,
-                        Tipo = l.Tipo == TipoLancamento.Entrada ? "Entrada" : "Saída",
-                        ContaNome = l.Conta?.Nome ?? "N/A",
-                        CategoriaNome = l.Categoria?.Nome ?? "N/A",
-                        IsTransferencia = l.Categoria?.ParaTransferencia ?? false
+                        string? notaTol = null;
+                        if (conciliacao.ParPorLancamentoId.TryGetValue(l.Id, out var par) && par.DiferencaDias > 0)
+                        {
+                            notaTol = $"Conciliada (+{par.DiferencaDias}d ≤ {par.ToleranciaPermitidaDias}d {par.ContaRegraNome})";
+                        }
+                        return new LancamentoDetalheMesDto
+                        {
+                            Id = l.Id,
+                            Data = l.Data,
+                            Descricao = l.Descricao,
+                            Valor = l.Valor,
+                            Tipo = l.Tipo == TipoLancamento.Entrada ? "Entrada" : "Saída",
+                            ContaNome = l.Conta?.Nome ?? "N/A",
+                            CategoriaNome = l.Categoria?.Nome ?? "N/A",
+                            IsTransferencia = l.Categoria?.ParaTransferencia ?? false,
+                            NotaConciliacaoTolerancia = notaTol
+                        };
                     }).ToList();
 
                     diagnostico.EvolucaoMensal.Add(new EvolucaoMensalDiagnosticoDto

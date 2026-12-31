@@ -25,22 +25,28 @@
                         <span asp-validation-for="SaldoInicial" class="text-danger small"></span>
                     </div>
                 </div>
-                <div class="col-12">
-                    <div class="form-floating">
-                        <textarea asp-for="Descricao" class="form-control" id="modal_edit_acc_desc" placeholder="Descrição" style="height: 100px"></textarea>
-                        <label asp-for="Descricao">Descrição</label>
-                    </div>
-                </div>
                 <div class="col-md-6">
-                    <div class="form-check form-switch mt-2">
+                    <div class="form-floating">
+                        <input asp-for="DiasToleranciaExtrato" class="form-control" id="modal_edit_acc_tol" type="number" min="0" max="15" step="1" placeholder="0" />
+                        <label asp-for="DiasToleranciaExtrato">Prazo p/ registro no extrato (dias)</label>
+                        <span asp-validation-for="DiasToleranciaExtrato" class="text-danger small"></span>
+                    </div>
+                    <div class="form-text small">0 = mesmo dia; &gt; 0 = dias que o banco pode postergar no extrato (ex.: fins de semana/feriados).</div>
+                </div>
+                <div class="col-md-6 d-flex flex-column justify-content-center">
+                    <div class="form-check form-switch mt-1">
                         <input asp-for="Ativa" class="form-check-input" type="checkbox" id="modal_edit_acc_ativa" />
                         <label class="form-check-label" for="modal_edit_acc_ativa">Conta Ativa</label>
                     </div>
-                </div>
-                <div class="col-md-6">
                     <div class="form-check form-switch mt-2">
                         <input asp-for="ConsiderarNoDiagnostico" class="form-check-input" type="checkbox" id="modal_edit_acc_diag" />
                         <label class="form-check-label" for="modal_edit_acc_diag">Considerar no Diagnóstico</label>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="form-floating">
+                        <textarea asp-for="Descricao" class="form-control" id="modal_edit_acc_desc" placeholder="Descrição" style="height: 85px"></textarea>
+                        <label asp-for="Descricao">Descrição</label>
                     </div>
                 </div>
             </div>
@@ -78,6 +84,24 @@ else
                                     <div class="form-floating">
                                         <input asp-for="SaldoInicial" class="form-control money-mask" id="saldoInicial" type="text" />
                                         <label asp-for="SaldoInicial">Saldo Inicial</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-floating">
+                                        <input asp-for="DiasToleranciaExtrato" class="form-control" id="diasToleranciaExtrato" type="number" min="0" max="15" step="1" />
+                                        <label asp-for="DiasToleranciaExtrato">Prazo p/ registro no extrato (dias)</label>
+                                        <span asp-validation-for="DiasToleranciaExtrato" class="text-danger small"></span>
+                                    </div>
+                                    <div class="form-text small">0 = mesmo dia; &gt; 0 = dias que o banco pode postergar no extrato (ex.: fins de semana/feriados).</div>
+                                </div>
+                                <div class="col-md-6 d-flex flex-column justify-content-center">
+                                    <div class="form-check form-switch mt-1">
+                                        <input asp-for="Ativa" class="form-check-input" type="checkbox" id="ativa" />
+                                        <label class="form-check-label" for="ativa">Conta Ativa</label>
+                                    </div>
+                                    <div class="form-check form-switch mt-2">
+                                        <input asp-for="ConsiderarNoDiagnostico" class="form-check-input" type="checkbox" id="considerarNoDiagnostico" />
+                                        <label class="form-check-label" for="considerarNoDiagnostico">Considerar no Diagnóstico</label>
                                     </div>
                                 </div>
                                 <div class="col-12">

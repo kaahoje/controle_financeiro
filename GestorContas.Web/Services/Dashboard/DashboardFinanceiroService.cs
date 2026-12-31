@@ -5,6 +5,7 @@ using GestorContas.Web.Models;
 using GestorContas.Web.Models.Enums;
 using GestorContas.Web.Models.Mei;
 using GestorContas.Web.Models.ViewModels;
+using GestorContas.Web.Services.Conciliacao;
 using Microsoft.EntityFrameworkCore;
 
 namespace GestorContas.Web.Services.Dashboard
@@ -112,6 +113,7 @@ namespace GestorContas.Web.Services.Dashboard
                     Descricao = conta.Descricao,
                     Ativa = conta.Ativa,
                     ConsiderarNoDiagnostico = conta.ConsiderarNoDiagnostico,
+                    DiasToleranciaExtrato = conta.DiasToleranciaExtrato,
                     Saldo = saldoAteFimMes,
                     ClassePatrimonial = classe,
                     IconeCss = icone,
@@ -203,13 +205,29 @@ namespace GestorContas.Web.Services.Dashboard
                 })
                 .Sum(l => l.Valor);
 
-            var transfEntradasMes = lancamentosPropriosMes
-                .Where(l => EhTransferencia(l) && l.Tipo == TipoLancamento.Entrada)
-                .Sum(l => l.Valor);
-            var transfSaidasMes = lancamentosPropriosMes
-                .Where(l => EhTransferencia(l) && l.Tipo == TipoLancamento.Saida)
-                .Sum(l => l.Valor);
-            var desbalancoTransfMes = transfEntradasMes - transfSaidasMes;
+            var todasTransferenciasProprias = lancamentos
+                .Where(l => EhLancamentoProprio(l) && EhTransferencia(l))
+                .ToList();
+            var conciliacaoTransferencias = ConciliadorTransferenciasHelper.Conciliar(todasTransferenciasProprias, contasPorId);
+
+            var transfMes = lancamentosPropriosMes.Where(EhTransferencia).ToList();
+            var transfEntradasMes = transfMes.Where(l => l.Tipo == TipoLancamento.Entrada).Sum(l => l.Valor);
+            var transfSaidasMes = transfMes.Where(l => l.Tipo == TipoLancamento.Saida).Sum(l => l.Valor);
+            var desbalancoBrutoCalendarioMes = transfEntradasMes - transfSaidasMes;
+            var desbalancoTransfMes = transfMes
+                .Where(l => !conciliacaoTransferencias.IdsConciliados.Contains(l.Id))
+                .Sum(l => l.Tipo == TipoLancamento.Entrada ? l.Valor : -l.Valor);
+
+            var paresToleranciaMes = conciliacaoTransferencias.ParesConciliados
+                .Where(p => p.DiferencaDias > 0 &&
+                    ((p.Saida.Data >= inicioMes && p.Saida.Data <= fimMes) ||
+                     (p.Entrada.Data >= inicioMes && p.Entrada.Data <= fimMes)))
+                .ToList();
+
+            var viradasMesConciliadas = paresToleranciaMes
+                .Where(p => p.CruzouViradaMes)
+                .Select(p => $"{p.Saida.Valor:C}: saída {p.ContaSaidaNome} ({p.Saida.Data:dd/MM}) ↔ entrada {p.ContaEntradaNome} ({p.Entrada.Data:dd/MM}) • defasagem de {p.DiferencaDias}d coberta pela regra de até {p.ToleranciaPermitidaDias}d em {p.ContaRegraNome}")
+                .ToList();
 
             // 3. Série Histórica de 12 meses (para gráficos, Burn Rate 6M, Volatilidade e HHI de receitas)
             var serie12Meses = new List<(DateTime Inicio, decimal Entradas, decimal Saidas, decimal Patrimonio)>();
@@ -397,7 +415,10 @@ namespace GestorContas.Web.Services.Dashboard
                 DesvioPadraoDespesas6M = Math.Round(desvioDespesas6M, 2),
                 CvDespesas6MPercentual = burnRate6M > 0 ? Math.Round((desvioDespesas6M / burnRate6M) * 100m, 1) : 0m,
                 AnomaliasDetectadasCount = listaCategorias.Count(c => c.IsAnomaliaEstatistica),
-                DesbalancoTransferenciasMes = desbalancoTransfMes
+                DesbalancoTransferenciasMes = desbalancoTransfMes,
+                DesbalancoBrutoCalendarioMes = desbalancoBrutoCalendarioMes,
+                ParesConciliadosToleranciaMesCount = paresToleranciaMes.Count,
+                TransferenciasViradaMesConciliadas = viradasMesConciliadas
             };
 
             // 5. Governança Corporativa PJ / MEI & Recebíveis de Prefeituras

@@ -9,6 +9,7 @@ namespace GestorContas.Web.Services.Diagnostico.Dtos
         public List<DiagnosticoContaDto> DiagnosticoContas { get; set; } = new();
         public List<DiagnosticoDuplicadoDto> DuplicadosSuspeitos { get; set; } = new();
         public List<DiagnosticoTransferenciaAtipicaDto> TransferenciasAtipicas { get; set; } = new();
+        public List<DiagnosticoTransferenciaToleranciaDto> TransferenciasConciliadasTolerancia { get; set; } = new();
         public List<EvolucaoMensalDiagnosticoDto> EvolucaoMensal { get; set; } = new();
         public List<PossivelErroSinalDto> ErrosSinalOuTipo { get; set; } = new();
     }
@@ -23,6 +24,8 @@ namespace GestorContas.Web.Services.Diagnostico.Dtos
         public decimal TotalTransferenciasSaida { get; set; }
         public decimal TotalTransferenciasEntrada { get; set; }
         public decimal DesbalancoTransferencias { get; set; }
+        public decimal DesbalancoEfetivoTransferencias { get; set; }
+        public int TotalParesConciliadosPorTolerancia { get; set; }
         public int TotalDuplicadosIdentificados { get; set; }
         public decimal ValorTotalDuplicados { get; set; }
     }
@@ -38,6 +41,7 @@ namespace GestorContas.Web.Services.Diagnostico.Dtos
         public decimal TotalTransferenciasEnviadas { get; set; }
         public decimal TotalTransferenciasRecebidas { get; set; }
         public int TotalLancamentos { get; set; }
+        public int DiasToleranciaExtrato { get; set; }
         public DateTime? DataPrimeiroLancamento { get; set; }
         public DateTime? DataUltimoLancamento { get; set; }
     }
@@ -64,6 +68,23 @@ namespace GestorContas.Web.Services.Diagnostico.Dtos
         public string ContaNome { get; set; } = string.Empty;
         public string CategoriaNome { get; set; } = string.Empty;
         public string MotivoAlert { get; set; } = string.Empty;
+    }
+
+    public class DiagnosticoTransferenciaToleranciaDto
+    {
+        public int SaidaId { get; set; }
+        public DateTime DataSaida { get; set; }
+        public string ContaSaidaNome { get; set; } = string.Empty;
+        public string DescricaoSaida { get; set; } = string.Empty;
+        public int EntradaId { get; set; }
+        public DateTime DataEntrada { get; set; }
+        public string ContaEntradaNome { get; set; } = string.Empty;
+        public string DescricaoEntrada { get; set; } = string.Empty;
+        public decimal Valor { get; set; }
+        public int DiferencaDias { get; set; }
+        public int ToleranciaPermitidaDias { get; set; }
+        public string ContaRegraNome { get; set; } = string.Empty;
+        public bool CruzouViradaMes { get; set; }
     }
 
     public class EvolucaoMensalDiagnosticoDto
@@ -93,6 +114,7 @@ namespace GestorContas.Web.Services.Diagnostico.Dtos
         public string ContaNome { get; set; } = string.Empty;
         public string CategoriaNome { get; set; } = string.Empty;
         public bool IsTransferencia { get; set; }
+        public string? NotaConciliacaoTolerancia { get; set; }
     }
 
     public class PossivelErroSinalDto

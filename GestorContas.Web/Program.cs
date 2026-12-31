@@ -155,6 +155,18 @@ using (var scope = app.Services.CreateScope())
             context.Database.ExecuteSqlRaw("ALTER TABLE Lancamentos ADD COLUMN EhRetiradaLucro INTEGER NOT NULL DEFAULT 0;");
         }
 
+        // Coluna DiasToleranciaExtrato em Contas (migração idempotente)
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT DiasToleranciaExtrato FROM Contas LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE Contas ADD COLUMN DiasToleranciaExtrato INTEGER NOT NULL DEFAULT 0;");
+            context.Database.ExecuteSqlRaw("UPDATE Contas SET DiasToleranciaExtrato = 3 WHERE UPPER(Nome) LIKE '%BANESE%';");
+            context.Database.ExecuteSqlRaw("UPDATE Contas SET DiasToleranciaExtrato = 1 WHERE Id = 7 OR UPPER(Nome) = 'C6 (PF)';");
+        }
+
         // Coluna ArquivoRecibo em MeiDeclaracoesAnuais (migração idempotente)
         try
         {

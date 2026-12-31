@@ -15,6 +15,7 @@ namespace GestorContas.Web.Models.ViewModels
         public string? Descricao { get; set; }
 
         public bool ConsiderarNoDiagnostico { get; set; } = true;
+        public int DiasToleranciaExtrato { get; set; }
         public string ClassePatrimonial { get; set; } = "Liquidez Operacional";
         public string IconeCss { get; set; } = "bi-wallet2";
         public string BadgeCss { get; set; } = "cf-badge-blue";

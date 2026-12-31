@@ -55,6 +55,7 @@
                                     <th>Nome</th>
                                     <th>Descrição</th>
                                     <th class="text-end">Saldo Inicial</th>
+                                    <th class="text-center">Prazo no Extrato</th>
                                     <th class="text-center">Diagnóstico</th>
                                     <th class="text-center">Status</th>
                                     <th class="text-center">Ações</th>
@@ -69,6 +70,21 @@
                                         </td>
                                         <td class="text-muted">@(item.Descricao ?? "-")</td>
                                         <td class="text-end fw-bold">@item.SaldoInicial.ToString("C")</td>
+                                        <td class="text-center">
+                                            @if (item.DiasToleranciaExtrato > 0)
+                                            {
+                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"
+                                                      title="O extrato deste banco pode registrar movimentações até @item.DiasToleranciaExtrato dia(s) após a transação real (ex.: fins de semana/feriados)">
+                                                    <i class="bi bi-clock-history me-1"></i>Até +@item.DiasToleranciaExtrato dia(s)
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-light text-muted border" title="Registro instantâneo na mesma data da transação">
+                                                    Instantâneo (0d)
+                                                </span>
+                                            }
+                                        </td>
                                         <td class="text-center">
                                             @if (item.ConsiderarNoDiagnostico)
                                             {
