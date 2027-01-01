@@ -1,0 +1,638 @@
+@model GestorContas.Web.Models.ViewModels.BalancoPatrimonialViewModel
+@using GestorContas.Web.Models.Enums
+@using System.Globalization
+@using System.Text.Json
+
+@{
+    ViewData["Title"] = $"Balanço Patrimonial {Model.AnoSelecionado}";
+    var ptBr = new CultureInfo("pt-BR");
+    var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    var evolucaoJson = JsonSerializer.Serialize(Model.EvolucaoAnual, jsonOptions);
+    var atual = Model.FechamentoAtual;
+    var ant = Model.FechamentoAnterior;
+}
+
+<style>
+    .bal-hero {
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #164e63 100%);
+        color: #fff;
+        border-radius: 1rem;
+        padding: 1.5rem;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+    }
+    .bal-kpi {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 0.75rem;
+        padding: 0.85rem 1rem;
+    }
+</style>
+
+<div class="container-fluid px-0">
+    <script type="application/json" id="balancoEvolucaoJson">@Html.Raw(evolucaoJson)</script>
+
+    @if (TempData["Sucesso"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["Sucesso"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Erro"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Erro"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Barra de Comando & Seletor de Ano -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="cf-pill cf-badge-blue"><i class="bi bi-columns-gap"></i> Contabilidade Patrimonial</span>
+                <span class="cf-pill cf-badge-slate cf-num">Fechamento em 31/12/@Model.AnoSelecionado</span>
+            </div>
+            <h1 class="h3 fw-bold text-dark mb-0">Balanço Patrimonial &amp; Evolução Anual</h1>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="btn-group shadow-sm" role="group" aria-label="Selecionar ano">
+                @foreach (var y in Model.AnosDisponiveis.OrderBy(x => x))
+                {
+                    <a asp-action="Index" asp-route-ano="@y"
+                       class="btn btn-sm @(y == Model.AnoSelecionado ? "btn-primary fw-bold" : "btn-outline-secondary bg-white")">
+                        @y
+                    </a>
+                }
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill fw-semibold px-3" onclick="abrirModalSnapshot()">
+                <i class="bi bi-camera me-1"></i> Ajustar Saldo 31/12/@Model.AnoSelecionado
+            </button>
+            <button type="button" class="btn btn-sm btn-primary rounded-pill fw-semibold px-3" onclick="abrirModalNovoBem()">
+                <i class="bi bi-plus-lg me-1"></i> Novo Bem / Imobilizado
+            </button>
+        </div>
+    </div>
+
+    <!-- Hero Banner Executivo -->
+    <div class="bal-hero mb-4">
+        <div class="row g-3 align-items-center">
+            <div class="col-lg-4">
+                <div class="text-uppercase small text-info fw-semibold mb-1" style="letter-spacing:.06em;">
+                    Patrimônio Líquido Operacional (31/12/@Model.AnoSelecionado)
+                </div>
+                <div class="display-6 fw-bold mb-1 cf-num">
+                    @atual.PatrimonioLiquidoOperacional.ToString("C2", ptBr)
+                </div>
+                <div class="small text-white-50">
+                    Variação vs. 31/12/@(Model.AnoSelecionado - 1):
+                    <strong class="@(Model.VariacaoPlOperacionalValor >= 0 ? "text-success" : "text-warning") cf-num">
+                        @(Model.VariacaoPlOperacionalValor >= 0 ? "+" : "")@Model.VariacaoPlOperacionalValor.ToString("C2", ptBr)
+                        @(Model.VariacaoPlOperacionalPct.HasValue ? $"({(Model.VariacaoPlOperacionalPct >= 0 ? "+" : "")}{Model.VariacaoPlOperacionalPct.Value.ToString("N1", ptBr)}%)" : "")
+                    </strong>
+                </div>
+                <div class="small text-white-50 mt-1">
+                    PF: <strong class="text-white">@Model.PlOperacionalPf.ToString("C2", ptBr)</strong> ·
+                    PJ (MEI): <strong class="text-white">@Model.PlOperacionalPj.ToString("C2", ptBr)</strong>
+                </div>
+            </div>
+            <div class="col-lg-8">
+                <div class="row g-2">
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="bal-kpi">
+                            <div class="small text-white-50">Ativos Totais</div>
+                            <div class="fs-5 fw-bold text-info cf-num">@atual.TotalAtivos.ToString("C2", ptBr)</div>
+                            <div class="small text-white-50">Anterior: @((ant?.TotalAtivos ?? 0m).ToString("C0", ptBr))</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="bal-kpi">
+                            <div class="small text-white-50">Passivos Operacionais</div>
+                            <div class="fs-5 fw-bold text-warning cf-num">@atual.PassivosOperacionais.ToString("C2", ptBr)</div>
+                            <div class="small text-white-50">Anterior: @((ant?.PassivosOperacionais ?? 0m).ToString("C0", ptBr))</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="bal-kpi">
+                            <div class="small text-white-50">Passivos Isolados (Emprést.)</div>
+                            <div class="fs-5 fw-bold text-danger cf-num">@atual.PassivosIsolados.ToString("C2", ptBr)</div>
+                            <div class="small text-white-50">
+                                Δ Ano: @(Model.VariacaoPassivoIsoladoValor >= 0 ? "+" : "")@Model.VariacaoPassivoIsoladoValor.ToString("C0", ptBr)
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="bal-kpi">
+                            <div class="small text-white-50">Patrimônio Global Líquido</div>
+                            <div class="fs-5 fw-bold @(atual.PatrimonioConsolidadoGlobal >= 0 ? "text-success" : "text-warning") cf-num">
+                                @atual.PatrimonioConsolidadoGlobal.ToString("C2", ptBr)
+                            </div>
+                            <div class="small text-white-50">Operacional − Isolados</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gráfico Multi-Ano + Tabela Comparativa Anual -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h2 class="h5 fw-bold mb-1">Evolução Patrimonial Multi-Ano</h2>
+                    <p class="text-muted small mb-3">Composição dos Ativos por classe vs. Patrimônio Líquido Operacional.</p>
+                    <div style="height: 290px;">
+                        <canvas id="chartBalancoAnual"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h2 class="h5 fw-bold mb-1">Comparativo Lado a Lado (Fechamentos 31/12)</h2>
+                    <p class="text-muted small mb-3">Clique no ano para detalhar as contas e bens do exercício.</p>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Ano</th>
+                                    <th class="text-end">Ativos</th>
+                                    <th class="text-end">Passivos Op.</th>
+                                    <th class="text-end">PL Operacional</th>
+                                    <th class="text-end">Isolados</th>
+                                    <th class="text-end">Fat. MEI</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var r in Model.EvolucaoAnual.OrderByDescending(x => x.Ano))
+                                {
+                                    <tr class="@(r.Ano == Model.AnoSelecionado ? "table-primary fw-semibold" : "")">
+                                        <td>
+                                            <a asp-action="Index" asp-route-ano="@r.Ano" class="text-decoration-none fw-bold">
+                                                @r.Ano
+                                            </a>
+                                        </td>
+                                        <td class="text-end cf-num">@r.TotalAtivos.ToString("C2", ptBr)</td>
+                                        <td class="text-end text-warning-emphasis cf-num">@r.PassivosOperacionais.ToString("C2", ptBr)</td>
+                                        <td class="text-end fw-bold text-primary cf-num">@r.PatrimonioLiquidoOperacional.ToString("C2", ptBr)</td>
+                                        <td class="text-end text-danger cf-num">@r.PassivosIsolados.ToString("C2", ptBr)</td>
+                                        <td class="text-end text-muted cf-num">@r.FaturamentoMeiAno.ToString("C2", ptBr)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Balanço Patrimonial Clássico (2 Colunas) -->
+    <div class="row g-4 mb-4">
+        <!-- ATIVO -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-header bg-white border-0 pt-4 px-4 pb-0 d-flex justify-content-between align-items-center">
+                    <h2 class="h5 fw-bold text-primary mb-0">
+                        <i class="bi bi-arrow-up-right-circle me-2"></i>ATIVO (Bens &amp; Direitos)
+                    </h2>
+                    <span class="badge bg-primary-subtle text-primary cf-num">@atual.TotalAtivos.ToString("C2", ptBr)</span>
+                </div>
+                <div class="card-body p-4">
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Conta / Ativo</th>
+                                    <th class="text-end">31/12/@(Model.AnoSelecionado - 1)</th>
+                                    <th class="text-end">31/12/@Model.AnoSelecionado</th>
+                                    <th class="text-end">Δ Ano</th>
+                                    <th class="text-end">%</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="table-light"><td colspan="5" class="fw-bold small text-uppercase text-muted">1. Liquidez Operacional (@atual.AtivosLiquidez.ToString("C2", ptBr))</td></tr>
+                                @foreach (var c in Model.ContasAtivoLiquidez)
+                                {
+                                    <tr>
+                                        <td>
+                                            <span class="fw-semibold">@c.Nome</span>
+                                            <span class="badge bg-light text-dark border ms-1" style="font-size:0.65rem;">@(c.Titularidade == TitularidadeConta.PessoaJuridica ? "PJ" : "PF")</span>
+                                            @if (c.UsaSnapshotManual)
+                                            {
+                                                <span class="badge bg-info-subtle text-info-emphasis ms-1" style="font-size:0.65rem;" title="@c.ObservacaoSnapshot">Snapshot</span>
+                                            }
+                                        </td>
+                                        <td class="text-end cf-num text-muted">@c.SaldoAnoAnterior.ToString("C2", ptBr)</td>
+                                        <td class="text-end cf-num fw-semibold">@c.SaldoAnoSelecionado.ToString("C2", ptBr)</td>
+                                        <td class="text-end cf-num @(c.Variacao >= 0 ? "text-success" : "text-danger")">@c.Variacao.ToString("C2", ptBr)</td>
+                                        <td class="text-end cf-num text-muted">@c.ParticipacaoPct.ToString("N1", ptBr)%</td>
+                                    </tr>
+                                }
+
+                                <tr class="table-light"><td colspan="5" class="fw-bold small text-uppercase text-muted">2. Renda Fixa &amp; Reservas (@atual.AtivosRendaFixa.ToString("C2", ptBr))</td></tr>
+                                @foreach (var c in Model.ContasAtivoRendaFixa)
+                                {
+                                    <tr>
+                                        <td>
+                                            <span class="fw-semibold">@c.Nome</span>
+                                            <span class="badge bg-light text-dark border ms-1" style="font-size:0.65rem;">@(c.Titularidade == TitularidadeConta.PessoaJuridica ? "PJ" : "PF")</span>
+                                            @if (c.UsaSnapshotManual)
+                                            {
+                                                <span class="badge bg-info-subtle text-info-emphasis ms-1" style="font-size:0.65rem;">Snapshot</span>
+                                            }
+                                        </td>
+                                        <td class="text-end cf-num text-muted">@c.SaldoAnoAnterior.ToString("C2", ptBr)</td>
+                                        <td class="text-end cf-num fw-semibold">@c.SaldoAnoSelecionado.ToString("C2", ptBr)</td>
+                                        <td class="text-end cf-num @(c.Variacao >= 0 ? "text-success" : "text-danger")">@c.Variacao.ToString("C2", ptBr)</td>
+                                        <td class="text-end cf-num text-muted">@c.ParticipacaoPct.ToString("N1", ptBr)%</td>
+                                    </tr>
+                                }
+
+                                <tr class="table-light"><td colspan="5" class="fw-bold small text-uppercase text-muted">3. Renda Variável &amp; Cripto (@atual.AtivosRendaVariavel.ToString("C2", ptBr))</td></tr>
+                                @foreach (var c in Model.ContasAtivoRendaVariavel)
+                                {
+                                    <tr>
+                                        <td>
+                                            <span class="fw-semibold">@c.Nome</span>
+                                            @if (c.UsaSnapshotManual)
+                                            {
+                                                <span class="badge bg-info-subtle text-info-emphasis ms-1" style="font-size:0.65rem;">Snapshot</span>
+                                            }
+                                        </td>
+                                        <td class="text-end cf-num text-muted">@c.SaldoAnoAnterior.ToString("C2", ptBr)</td>
+                                        <td class="text-end cf-num fw-semibold">@c.SaldoAnoSelecionado.ToString("C2", ptBr)</td>
+                                        <td class="text-end cf-num @(c.Variacao >= 0 ? "text-success" : "text-danger")">@c.Variacao.ToString("C2", ptBr)</td>
+                                        <td class="text-end cf-num text-muted">@c.ParticipacaoPct.ToString("N1", ptBr)%</td>
+                                    </tr>
+                                }
+
+                                <tr class="table-light"><td colspan="5" class="fw-bold small text-uppercase text-muted">4. Bens Físicos &amp; Imobilizados (@atual.AtivosBensImobilizados.ToString("C2", ptBr))</td></tr>
+                                @if (!Model.BensImobilizadosVigentes.Any())
+                                {
+                                    <tr><td colspan="5" class="text-muted small py-2">Nenhum bem físico/imóvel cadastrado até @Model.AnoSelecionado.</td></tr>
+                                }
+                                else
+                                {
+                                    @foreach (var b in Model.BensImobilizadosVigentes)
+                                    {
+                                        decimal valAtual = b.ValorMercadoEstimado > 0 ? b.ValorMercadoEstimado : b.ValorCustoIrpf;
+                                        decimal valAnt = b.AnoAquisicao <= (Model.AnoSelecionado - 1) ? valAtual : 0m;
+                                        <tr>
+                                            <td>
+                                                <span class="fw-semibold">@b.Descricao</span>
+                                                <span class="badge bg-light text-dark border ms-1" style="font-size:0.65rem;">IRPF @((int)b.GrupoIrpf):@b.CodigoIrpf</span>
+                                            </td>
+                                            <td class="text-end cf-num text-muted">@valAnt.ToString("C2", ptBr)</td>
+                                            <td class="text-end cf-num fw-semibold">@valAtual.ToString("C2", ptBr)</td>
+                                            <td class="text-end cf-num text-success">@((valAtual - valAnt).ToString("C2", ptBr))</td>
+                                            <td class="text-end">
+                                                <button type="button" class="btn btn-xs btn-link p-0 me-1" onclick='editarBem(@Html.Raw(JsonSerializer.Serialize(b, jsonOptions)))'><i class="bi bi-pencil"></i></button>
+                                                <form asp-action="ExcluirBem" method="post" class="d-inline" onsubmit="return confirm('Remover bem?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@b.Id" />
+                                                    <input type="hidden" name="anoRetorno" value="@Model.AnoSelecionado" />
+                                                    <button type="submit" class="btn btn-xs btn-link text-danger p-0"><i class="bi bi-trash"></i></button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PASSIVO & PATRIMÔNIO LÍQUIDO -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card-header bg-white border-0 pt-4 px-4 pb-0 d-flex justify-content-between align-items-center">
+                    <h2 class="h5 fw-bold text-warning-emphasis mb-0">
+                        <i class="bi bi-arrow-down-left-circle me-2"></i>PASSIVO &amp; PATRIMÔNIO LÍQUIDO
+                    </h2>
+                    <span class="badge bg-warning-subtle text-warning-emphasis cf-num">Passivo Op.: @atual.PassivosOperacionais.ToString("C2", ptBr)</span>
+                </div>
+                <div class="card-body p-4">
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Passivo / Obrigação</th>
+                                    <th class="text-end">31/12/@(Model.AnoSelecionado - 1)</th>
+                                    <th class="text-end">31/12/@Model.AnoSelecionado</th>
+                                    <th class="text-end">Δ Ano</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (!Model.ContasPassivoOperacional.Any())
+                                {
+                                    <tr><td colspan="4" class="text-muted small py-2">Sem passivos operacionais em aberto em 31/12/@Model.AnoSelecionado.</td></tr>
+                                }
+                                else
+                                {
+                                    @foreach (var c in Model.ContasPassivoOperacional)
+                                    {
+                                        <tr>
+                                            <td class="fw-semibold">@c.Nome</td>
+                                            <td class="text-end cf-num text-muted">@Math.Abs(c.SaldoAnoAnterior).ToString("C2", ptBr)</td>
+                                            <td class="text-end cf-num fw-semibold text-danger">@Math.Abs(c.SaldoAnoSelecionado).ToString("C2", ptBr)</td>
+                                            <td class="text-end cf-num">@((Math.Abs(c.SaldoAnoSelecionado) - Math.Abs(c.SaldoAnoAnterior)).ToString("C2", ptBr))</td>
+                                        </tr>
+                                    }
+                                }
+                                <tr class="table-primary fw-bold">
+                                    <td>PATRIMÔNIO LÍQUIDO OPERACIONAL</td>
+                                    <td class="text-end cf-num">@((ant?.PatrimonioLiquidoOperacional ?? 0m).ToString("C2", ptBr))</td>
+                                    <td class="text-end cf-num">@atual.PatrimonioLiquidoOperacional.ToString("C2", ptBr)</td>
+                                    <td class="text-end cf-num">@Model.VariacaoPlOperacionalValor.ToString("C2", ptBr)</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="border rounded-3 p-3 bg-light">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-bold small text-dark">
+                                <i class="bi bi-shield-lock text-danger me-1"></i>Apuração Isolada de Empréstimos / Terceiros
+                            </span>
+                            <span class="badge bg-danger-subtle text-danger cf-num">@atual.PassivosIsolados.ToString("C2", ptBr)</span>
+                        </div>
+                        <table class="table table-sm mb-0">
+                            <tbody>
+                                @foreach (var c in Model.ContasIsoladas)
+                                {
+                                    <tr>
+                                        <td class="small fw-semibold border-0">@c.Nome</td>
+                                        <td class="small text-end cf-num text-muted border-0">@c.SaldoAnoAnterior.ToString("C2", ptBr)</td>
+                                        <td class="small text-end cf-num fw-bold text-danger border-0">@c.SaldoAnoSelecionado.ToString("C2", ptBr)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DRE Sintética do Ano -->
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <h2 class="h5 fw-bold mb-3">
+                        <i class="bi bi-receipt-cutoff text-primary me-2"></i>DRE Sintética do Exercício (@Model.AnoSelecionado)
+                    </h2>
+                    <div class="row g-2 small">
+                        <div class="col-6 d-flex justify-content-between border-bottom py-1">
+                            <span class="text-muted">Receitas Próprias PF</span>
+                            <strong class="cf-num text-success">@Model.ReceitasPf.ToString("C2", ptBr)</strong>
+                        </div>
+                        <div class="col-6 d-flex justify-content-between border-bottom py-1">
+                            <span class="text-muted">Receitas PJ (MEI)</span>
+                            <strong class="cf-num text-success">@Model.ReceitasPj.ToString("C2", ptBr)</strong>
+                        </div>
+                        <div class="col-6 d-flex justify-content-between border-bottom py-1">
+                            <span class="text-muted">Despesas Essenciais</span>
+                            <strong class="cf-num text-danger">-@Model.DespesasEssenciais.ToString("C2", ptBr)</strong>
+                        </div>
+                        <div class="col-6 d-flex justify-content-between border-bottom py-1">
+                            <span class="text-muted">Despesas Flexíveis</span>
+                            <strong class="cf-num text-danger">-@Model.DespesasFlexiveis.ToString("C2", ptBr)</strong>
+                        </div>
+                        <div class="col-6 d-flex justify-content-between py-1">
+                            <span class="text-muted">Impostos DAS PJ (contidos acima)</span>
+                            <strong class="cf-num">@Model.ImpostosDasPj.ToString("C2", ptBr)</strong>
+                        </div>
+                        <div class="col-6 d-flex justify-content-between py-1">
+                            <span class="fw-bold">Superávit / Déficit Líquido</span>
+                            <strong class="cf-num @(Model.SuperavitOperacional >= 0 ? "text-primary" : "text-danger")">@Model.SuperavitOperacional.ToString("C2", ptBr)</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Novo / Editar Bem Imobilizado -->
+<div class="modal fade" id="modalBemPatrimonial" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <form asp-action="SalvarBem" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" id="bemId" value="0" />
+                <input type="hidden" name="anoRetorno" value="@Model.AnoSelecionado" />
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold" id="modalBemTitulo">Novo Bem / Imobilizado</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label small fw-semibold">Descrição do Bem</label>
+                            <input type="text" name="Descricao" id="bemDescricao" class="form-control" required maxlength="160" placeholder="Ex: Apartamento Residencial / Veículo" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Titularidade</label>
+                            <select name="Titularidade" id="bemTitularidade" class="form-select">
+                                <option value="1">Pessoa Física (PF)</option>
+                                <option value="2">Pessoa Jurídica (PJ)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Grupo IRPF</label>
+                            <select name="GrupoIrpf" id="bemGrupo" class="form-select" asp-items="Html.GetEnumSelectList<GrupoBemIrpf>()"></select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Código IRPF</label>
+                            <input type="text" name="CodigoIrpf" id="bemCodigo" class="form-control" maxlength="10" value="01" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">CNPJ Relacionado</label>
+                            <input type="text" name="CnpjRelacionado" id="bemCnpj" class="form-control" maxlength="25" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Ano Aquisição</label>
+                            <input type="number" name="AnoAquisicao" id="bemAnoAq" class="form-control" value="@Model.AnoSelecionado" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Ano Baixa (Opcional)</label>
+                            <input type="number" name="AnoBaixa" id="bemAnoBaixa" class="form-control" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Custo IRPF (R$)</label>
+                            <input type="text" inputmode="decimal" name="ValorCustoIrpf" id="bemCusto" class="form-control" value="0,00" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Valor Mercado (R$)</label>
+                            <input type="text" inputmode="decimal" name="ValorMercadoEstimado" id="bemMercado" class="form-control" value="0,00" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Discriminação para IRPF</label>
+                            <textarea name="DiscriminacaoIrpf" id="bemDiscriminacao" class="form-control" rows="2" maxlength="1000"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Salvar Bem</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Snapshot 31/12 -->
+<div class="modal fade" id="modalSnapshotConta" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <form asp-action="SalvarSnapshot" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ano" value="@Model.AnoSelecionado" />
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold">Ajustar Saldo em 31/12/@Model.AnoSelecionado</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted">Útil para registrar o fechamento exato de anos anteriores sem extrato completo importado.</p>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Conta</label>
+                        <select name="contaId" class="form-select">
+                            @foreach (var ct in Model.TodasContas)
+                            {
+                                <option value="@ct.Id">@ct.Nome</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Saldo em 31/12/@Model.AnoSelecionado (R$)</label>
+                        <input type="text" inputmode="decimal" name="saldoEm31Dez" class="form-control" value="0,00" required />
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label small fw-semibold">Observação</label>
+                        <input type="text" name="observacao" class="form-control" maxlength="300" placeholder="Ex: Extrato anual consolidado" />
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Salvar Fechamento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        (function () {
+            const raw = document.getElementById('balancoEvolucaoJson')?.textContent || '[]';
+            const dados = JSON.parse(raw);
+            const ctx = document.getElementById('chartBalancoAnual');
+            if (ctx && dados.length > 0) {
+                const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+                new Chart(ctx, {
+                    data: {
+                        labels: dados.map(d => String(d.ano)),
+                        datasets: [
+                            {
+                                type: 'line',
+                                label: 'PL Operacional',
+                                data: dados.map(d => d.patrimonioLiquidoOperacional),
+                                borderColor: '#0f172a',
+                                backgroundColor: '#0f172a',
+                                borderWidth: 3,
+                                tension: 0.2,
+                                yAxisID: 'y'
+                            },
+                            {
+                                type: 'bar',
+                                label: 'Liquidez',
+                                data: dados.map(d => d.ativosLiquidez),
+                                backgroundColor: '#3b82f6',
+                                stack: 'ativos'
+                            },
+                            {
+                                type: 'bar',
+                                label: 'Renda Fixa',
+                                data: dados.map(d => d.ativosRendaFixa),
+                                backgroundColor: '#10b981',
+                                stack: 'ativos'
+                            },
+                            {
+                                type: 'bar',
+                                label: 'Renda Variável/Cripto',
+                                data: dados.map(d => d.ativosRendaVariavel),
+                                backgroundColor: '#8b5cf6',
+                                stack: 'ativos'
+                            },
+                            {
+                                type: 'bar',
+                                label: 'Bens/Imobilizados',
+                                data: dados.map(d => d.ativosBensImobilizados),
+                                backgroundColor: '#f59e0b',
+                                stack: 'ativos'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            tooltip: {
+                                callbacks: {
+                                    label: c => `${c.dataset.label}: ${brl.format(c.parsed.y)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                ticks: { callback: v => brl.format(v) }
+                            }
+                        }
+                    }
+                });
+            }
+        })();
+
+        function fmtBr(v) { return (Number(v) || 0).toFixed(2).replace('.', ','); }
+
+        function abrirModalNovoBem() {
+            document.getElementById('modalBemTitulo').textContent = 'Novo Bem / Imobilizado';
+            document.getElementById('bemId').value = '0';
+            document.getElementById('bemDescricao').value = '';
+            document.getElementById('bemTitularidade').value = '1';
+            document.getElementById('bemGrupo').value = '1';
+            document.getElementById('bemCodigo').value = '01';
+            document.getElementById('bemCnpj').value = '';
+            document.getElementById('bemAnoAq').value = '@Model.AnoSelecionado';
+            document.getElementById('bemAnoBaixa').value = '';
+            document.getElementById('bemCusto').value = '0,00';
+            document.getElementById('bemMercado').value = '0,00';
+            document.getElementById('bemDiscriminacao').value = '';
+            new bootstrap.Modal(document.getElementById('modalBemPatrimonial')).show();
+        }
+
+        function editarBem(b) {
+            document.getElementById('modalBemTitulo').textContent = 'Editar Bem / Imobilizado';
+            document.getElementById('bemId').value = b.id;
+            document.getElementById('bemDescricao').value = b.descricao || '';
+            document.getElementById('bemTitularidade').value = String(b.titularidade);
+            document.getElementById('bemGrupo').value = String(b.grupoIrpf);
+            document.getElementById('bemCodigo').value = b.codigoIrpf || '01';
+            document.getElementById('bemCnpj').value = b.cnpjRelacionado || '';
+            document.getElementById('bemAnoAq').value = b.anoAquisicao;
+            document.getElementById('bemAnoBaixa').value = b.anoBaixa || '';
+            document.getElementById('bemCusto').value = fmtBr(b.valorCustoIrpf);
+            document.getElementById('bemMercado').value = fmtBr(b.valorMercadoEstimado);
+            document.getElementById('bemDiscriminacao').value = b.discriminacaoIrpf || '';
+            new bootstrap.Modal(document.getElementById('modalBemPatrimonial')).show();
+        }
+
+        function abrirModalSnapshot() {
+            new bootstrap.Modal(document.getElementById('modalSnapshotConta')).show();
+        }
+    </script>
+}

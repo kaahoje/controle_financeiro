@@ -20,6 +20,8 @@ builder.Services.AddScoped<GestorContas.Web.Services.Diagnostico.IDiagnosticoFin
 builder.Services.AddScoped<GestorContas.Web.Services.Dashboard.IDashboardFinanceiroService, GestorContas.Web.Services.Dashboard.DashboardFinanceiroService>();
 builder.Services.AddScoped<GestorContas.Web.Services.Mei.IMeiObrigacoesService, GestorContas.Web.Services.Mei.MeiObrigacoesService>();
 builder.Services.AddScoped<GestorContas.Web.Services.Projecao.IProjecaoFuturoService, GestorContas.Web.Services.Projecao.ProjecaoFuturoService>();
+builder.Services.AddScoped<GestorContas.Web.Services.Balanco.IBalancoPatrimonialService, GestorContas.Web.Services.Balanco.BalancoPatrimonialService>();
+builder.Services.AddScoped<GestorContas.Web.Services.Irpf.IIrpfDeclaracaoService, GestorContas.Web.Services.Irpf.IrpfDeclaracaoService>();
 
 // Data Protection persistente (proteção do segredo TOTP entre reinícios do IIS)
 var keysDir = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "Keys");
@@ -473,7 +475,76 @@ using (var scope = app.Services.CreateScope())
                 DataCriacao TEXT NOT NULL,
                 DataAtualizacao TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS BensDireitosPatrimoniais (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Descricao TEXT NOT NULL,
+                GrupoIrpf INTEGER NOT NULL DEFAULT 99,
+                CodigoIrpf TEXT NOT NULL DEFAULT '01',
+                Titularidade INTEGER NOT NULL DEFAULT 1,
+                CnpjRelacionado TEXT NULL,
+                DiscriminacaoIrpf TEXT NULL,
+                AnoAquisicao INTEGER NOT NULL,
+                AnoBaixa INTEGER NULL,
+                ValorCustoIrpf TEXT NOT NULL DEFAULT '0',
+                ValorMercadoEstimado TEXT NOT NULL DEFAULT '0',
+                DataAtualizacao TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS SaldosFechamentoAnualContas (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ContaId INTEGER NOT NULL,
+                Ano INTEGER NOT NULL,
+                SaldoEm31Dez TEXT NOT NULL DEFAULT '0',
+                Observacao TEXT NULL,
+                DataAtualizacao TEXT NOT NULL,
+                UNIQUE (ContaId, Ano)
+            );
+
+            CREATE TABLE IF NOT EXISTS IrpfConfiguracoesAnuais (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                AnoCalendario INTEGER NOT NULL UNIQUE,
+                QuantidadeDependentes INTEGER NOT NULL DEFAULT 0,
+                Observacoes TEXT NULL,
+                DataAtualizacao TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS IrpfInformesRendimentosAnuais (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                AnoCalendario INTEGER NOT NULL,
+                NomeFontePagadora TEXT NOT NULL,
+                CnpjFontePagadora TEXT NULL,
+                RendimentosTributaveisBrutos TEXT NOT NULL DEFAULT '0',
+                PrevidenciaOficial TEXT NOT NULL DEFAULT '0',
+                IrrfRetido TEXT NOT NULL DEFAULT '0',
+                DecimoTerceiroLiquido TEXT NOT NULL DEFAULT '0',
+                RendimentosIsentos TEXT NOT NULL DEFAULT '0',
+                DataAtualizacao TEXT NOT NULL
+            );
         ");
+
+        // Colunas fiscais IRPF em Categorias e Lancamentos (migração idempotente)
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT NaturezaFiscalIrpf FROM Categorias LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE Categorias ADD COLUMN NaturezaFiscalIrpf INTEGER NOT NULL DEFAULT 0;");
+            context.Database.ExecuteSqlRaw("UPDATE Categorias SET NaturezaFiscalIrpf = 1 WHERE Id = 1;");
+            context.Database.ExecuteSqlRaw("UPDATE Categorias SET NaturezaFiscalIrpf = 4 WHERE Id = 16;");
+            context.Database.ExecuteSqlRaw("UPDATE Categorias SET NaturezaFiscalIrpf = 5 WHERE Id = 19;");
+            context.Database.ExecuteSqlRaw("UPDATE Categorias SET NaturezaFiscalIrpf = 2 WHERE Id = 26;");
+        }
+
+        try
+        {
+            context.Database.ExecuteSqlRaw("SELECT DedutivelIrpfConfirmado FROM Lancamentos LIMIT 1;");
+        }
+        catch
+        {
+            context.Database.ExecuteSqlRaw("ALTER TABLE Lancamentos ADD COLUMN DedutivelIrpfConfirmado INTEGER NOT NULL DEFAULT 0;");
+        }
 
         if (!context.ProjecaoConfiguracoes.Any())
         {

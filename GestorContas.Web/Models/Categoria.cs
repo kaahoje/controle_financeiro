@@ -26,6 +26,9 @@ namespace GestorContas.Web.Models
         [Display(Name = "Tributo / Guia DAS MEI?")]
         public bool EhImpostoMei { get; set; } = false;
 
+        [Display(Name = "Classificação Fiscal (IRPF)")]
+        public NaturezaFiscalIrpfCategoria NaturezaFiscalIrpf { get; set; } = NaturezaFiscalIrpfCategoria.NaoAplicavel;
+
         // Navigation property
         public ICollection<Lancamento>? Lancamentos { get; set; }
     }

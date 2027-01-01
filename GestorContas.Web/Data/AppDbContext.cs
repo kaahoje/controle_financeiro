@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using GestorContas.Web.Models;
 using GestorContas.Web.Models.Mei;
+using GestorContas.Web.Models.Patrimonio;
 using GestorContas.Web.Models.Projecao;
 
 namespace GestorContas.Web.Data
@@ -27,6 +28,10 @@ namespace GestorContas.Web.Data
         public DbSet<MeiChecklistItemMensal> MeiChecklistItensMensais { get; set; } = null!;
         public DbSet<ProjecaoConfiguracao> ProjecaoConfiguracoes { get; set; } = null!;
         public DbSet<ElementoProjecaoFuturo> ElementosProjecaoFuturo { get; set; } = null!;
+        public DbSet<BemDireitoPatrimonial> BensDireitosPatrimoniais { get; set; } = null!;
+        public DbSet<SaldoFechamentoAnualConta> SaldosFechamentoAnualContas { get; set; } = null!;
+        public DbSet<IrpfConfiguracaoAnual> IrpfConfiguracoesAnuais { get; set; } = null!;
+        public DbSet<IrpfInformeRendimentoAnual> IrpfInformesRendimentosAnuais { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -143,6 +148,32 @@ namespace GestorContas.Web.Data
                 entity.Property(e => e.AporteMensalPlanejado).HasColumnType("decimal(18,2)");
                 entity.Property(e => e.ParcelaFinanciamentoPosConquista).HasColumnType("decimal(18,2)");
                 entity.Property(e => e.EconomiaMensalPosConquista).HasColumnType("decimal(18,2)");
+            });
+
+            modelBuilder.Entity<BemDireitoPatrimonial>(entity =>
+            {
+                entity.Property(e => e.ValorCustoIrpf).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.ValorMercadoEstimado).HasColumnType("decimal(18,2)");
+            });
+
+            modelBuilder.Entity<SaldoFechamentoAnualConta>(entity =>
+            {
+                entity.HasIndex(e => new { e.ContaId, e.Ano }).IsUnique();
+                entity.Property(e => e.SaldoEm31Dez).HasColumnType("decimal(18,2)");
+            });
+
+            modelBuilder.Entity<IrpfConfiguracaoAnual>(entity =>
+            {
+                entity.HasIndex(e => e.AnoCalendario).IsUnique();
+            });
+
+            modelBuilder.Entity<IrpfInformeRendimentoAnual>(entity =>
+            {
+                entity.Property(e => e.RendimentosTributaveisBrutos).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.PrevidenciaOficial).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.IrrfRetido).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.DecimoTerceiroLiquido).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.RendimentosIsentos).HasColumnType("decimal(18,2)");
             });
 
             base.OnModelCreating(modelBuilder);

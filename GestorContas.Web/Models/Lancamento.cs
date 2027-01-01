@@ -56,6 +56,9 @@ namespace GestorContas.Web.Models
         [Display(Name = "Reembolso / Repasse de Terceiros (Neutro na Renda)")]
         public bool EhReembolsoTerceiros { get; set; } = false;
 
+        [Display(Name = "Comprovante Dedutível IRPF Confirmado")]
+        public bool DedutivelIrpfConfirmado { get; set; } = false;
+
         [StringLength(150)]
         [Display(Name = "Identificador OFX (FITID)")]
         public string? FitIdOfx { get; set; }

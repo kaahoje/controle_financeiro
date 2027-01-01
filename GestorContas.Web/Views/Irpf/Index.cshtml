@@ -1,0 +1,619 @@
+@model GestorContas.Web.Models.ViewModels.IrpfDeclaracaoViewModel
+@using GestorContas.Web.Models.Enums
+@using System.Globalization
+@using System.Text.Json
+
+@{
+    ViewData["Title"] = $"Declaração IRPF {Model.AnoExercicio} (Ano-Base {Model.AnoCalendario})";
+    var ptBr = new CultureInfo("pt-BR");
+    var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+}
+
+<style>
+    .irpf-hero {
+        background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #1d4ed8 100%);
+        color: #fff;
+        border-radius: 1rem;
+        padding: 1.5rem;
+        box-shadow: 0 12px 30px rgba(30, 27, 75, 0.2);
+    }
+    .irpf-box {
+        background: rgba(255, 255, 255, 0.09);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 0.75rem;
+        padding: 0.9rem 1rem;
+    }
+</style>
+
+<div class="container-fluid px-0">
+    @if (TempData["Sucesso"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["Sucesso"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Erro"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Erro"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Cabeçalho & Seletor de Ano-Calendário -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="cf-pill cf-badge-blue"><i class="bi bi-file-earmark-person"></i> Organizador Fiscal PF</span>
+                <span class="cf-pill cf-badge-slate cf-num">Ano-Calendário @Model.AnoCalendario · Exercício @Model.AnoExercicio</span>
+            </div>
+            <h1 class="h3 fw-bold text-dark mb-0">Organizador de Declaração IRPF (@Model.AnoExercicio)</h1>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="btn-group shadow-sm" role="group">
+                @foreach (var y in Model.AnosDisponiveis.OrderBy(x => x))
+                {
+                    <a asp-action="Index" asp-route-ano="@y"
+                       class="btn btn-sm @(y == Model.AnoCalendario ? "btn-primary fw-bold" : "btn-outline-secondary bg-white")">
+                        Ano @y
+                    </a>
+                }
+            </div>
+            <button type="button" class="btn btn-sm btn-primary rounded-pill fw-semibold px-3" onclick="abrirModalNovoInforme()">
+                <i class="bi bi-plus-lg me-1"></i> Adicionar Informe de Rendimentos
+            </button>
+        </div>
+    </div>
+
+    <!-- Hero Card: Comparador Completa vs Simplificada -->
+    <div class="irpf-hero mb-4">
+        <div class="row g-3 align-items-center">
+            <div class="col-lg-4">
+                <div class="text-uppercase small text-info fw-semibold mb-1" style="letter-spacing:.06em;">
+                    Modelo Mais Vantajoso (@Model.AnoCalendario)
+                </div>
+                <div class="h3 fw-bold mb-1">@Model.ModeloRecomendado</div>
+                <div class="small text-white-50 mb-2">
+                    Economia estimada de <strong class="text-success">@Model.EconomiaModeloRecomendado.ToString("C2", ptBr)</strong> na comparação entre os dois modelos.
+                </div>
+                <form asp-action="SalvarConfigAnual" method="post" class="d-flex align-items-center gap-2 mt-2">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="anoCalendario" value="@Model.AnoCalendario" />
+                    <label class="small text-white-50 mb-0">Dependentes:</label>
+                    <input type="number" min="0" max="20" name="quantidadeDependentes" value="@Model.ConfigAnual.QuantidadeDependentes"
+                           class="form-control form-control-sm text-center" style="width: 65px;" />
+                    <button type="submit" class="btn btn-sm btn-outline-light rounded-pill px-3">Atualizar</button>
+                </form>
+            </div>
+            <div class="col-lg-8">
+                <div class="row g-2">
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="irpf-box">
+                            <div class="small text-white-50">Rend. Tributáveis</div>
+                            <div class="fs-5 fw-bold text-white cf-num">@Model.TotalRendimentosTributaveisConsiderados.ToString("C2", ptBr)</div>
+                            <div class="small text-white-50">@(Model.UsandoEstimativaExtratoPf ? "Base extrato PF" : "Base Informes") + MEI</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="irpf-box">
+                            <div class="small text-white-50">Isentos (MEI + PF)</div>
+                            <div class="fs-5 fw-bold text-info cf-num">@Model.TotalRendimentosIsentos.ToString("C2", ptBr)</div>
+                            <div class="small text-white-50">Cód. 13 MEI: @Model.ParcelaIsentaMeiCod13.ToString("C0", ptBr)</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="irpf-box">
+                            <div class="small text-white-50">Completa (Deduções)</div>
+                            <div class="fs-5 fw-bold @(Model.SaldoImpostoCompleta <= 0 ? "text-success" : "text-warning") cf-num">
+                                @(Model.SaldoImpostoCompleta <= 0 ? "Restituir " : "Pagar ")@Math.Abs(Model.SaldoImpostoCompleta).ToString("C2", ptBr)
+                            </div>
+                            <div class="small text-white-50">Deduções: @Model.TotalDeducoesLegais.ToString("C0", ptBr)</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="irpf-box">
+                            <div class="small text-white-50">Simplificada (20%)</div>
+                            <div class="fs-5 fw-bold @(Model.SaldoImpostoSimplificada <= 0 ? "text-success" : "text-warning") cf-num">
+                                @(Model.SaldoImpostoSimplificada <= 0 ? "Restituir " : "Pagar ")@Math.Abs(Model.SaldoImpostoSimplificada).ToString("C2", ptBr)
+                            </div>
+                            <div class="small text-white-50">Desc. 20%: @Model.DescontoSimplificado20.ToString("C0", ptBr)</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alertas de Obrigatoriedade e Consistência -->
+    @if (Model.AlertasObrigatoriedadeEConsistencia.Any())
+    {
+        <div class="card border-0 shadow-sm rounded-4 mb-4 border-start border-4 border-warning">
+            <div class="card-body py-3 px-4">
+                <div class="fw-bold small text-warning-emphasis mb-1">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>Pontos de Atenção para a Declaração @Model.AnoExercicio
+                </div>
+                <ul class="small text-muted mb-0 ps-3">
+                    @foreach (var al in Model.AlertasObrigatoriedadeEConsistencia)
+                    {
+                        <li>@al</li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
+
+    <!-- Abas das 6 Fichas do IRPF -->
+    <ul class="nav nav-pills gap-2 mb-3" id="irpfTabs" role="tablist">
+        <li class="nav-item"><button class="nav-link active rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-trib" type="button">1. Rend. Tributáveis</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-isentos" type="button">2. Isentos &amp; MEI</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-exclusiva" type="button">3. Trib. Exclusiva</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-pagamentos" type="button">4. Pagamentos (Saúde/Educ.)</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-bens" type="button">5. Bens e Direitos</button></li>
+        <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-dividas" type="button">6. Dívidas e Ônus</button></li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- FICHA 1: RENDIMENTOS TRIBUTÁVEIS -->
+        <div class="tab-pane fade show active" id="tab-trib">
+            <div class="row g-4">
+                <div class="col-lg-7">
+                    <div class="card border-0 shadow-sm rounded-4 h-100">
+                        <div class="card-body p-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h2 class="h5 fw-bold mb-0">Informes de Rendimentos de PJ (@Model.AnoCalendario)</h2>
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="abrirModalNovoInforme()">+ Novo Informe</button>
+                            </div>
+                            @if (!Model.InformesCadastrados.Any())
+                            {
+                                <div class="alert alert-info small mb-3">
+                                    Nenhum Informe cadastrado ainda. O simulador está utilizando os recebimentos líquidos do extrato PF (<strong>@Model.TotalSalariosLiquidosExtratoPf.ToString("C2", ptBr)</strong>).
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="table-responsive mb-3">
+                                    <table class="table table-sm align-middle">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Fonte Pagadora</th>
+                                                <th class="text-end">Rend. Trib.</th>
+                                                <th class="text-end">INSS</th>
+                                                <th class="text-end">IRRF</th>
+                                                <th class="text-end">Ações</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var inf in Model.InformesCadastrados)
+                                            {
+                                                <tr>
+                                                    <td>
+                                                        <div class="fw-semibold">@inf.NomeFontePagadora</div>
+                                                        <div class="text-muted small">@inf.CnpjFontePagadora</div>
+                                                    </td>
+                                                    <td class="text-end cf-num fw-bold">@inf.RendimentosTributaveisBrutos.ToString("C2", ptBr)</td>
+                                                    <td class="text-end cf-num">@inf.PrevidenciaOficial.ToString("C2", ptBr)</td>
+                                                    <td class="text-end cf-num">@inf.IrrfRetido.ToString("C2", ptBr)</td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="btn btn-sm btn-light border" onclick='editarInforme(@Html.Raw(JsonSerializer.Serialize(inf, jsonOptions)))'><i class="bi bi-pencil"></i></button>
+                                                        <form asp-action="ExcluirInforme" method="post" class="d-inline" onsubmit="return confirm('Excluir informe?');">
+                                                            @Html.AntiForgeryToken()
+                                                            <input type="hidden" name="id" value="@inf.Id" />
+                                                            <input type="hidden" name="anoCalendario" value="@Model.AnoCalendario" />
+                                                            <button type="submit" class="btn btn-sm btn-light border text-danger"><i class="bi bi-trash"></i></button>
+                                                        </form>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+
+                            @if (Model.ParcelaTributavelMei > 0)
+                            {
+                                <div class="border rounded-3 p-3 bg-light small">
+                                    <strong>Parcela Tributável do MEI:</strong> @Model.ParcelaTributavelMei.ToString("C2", ptBr)
+                                    <span class="text-muted">(Lucro Líquido MEI menos Parcela Isenta de 32% Serviços).</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="card border-0 shadow-sm rounded-4 h-100">
+                        <div class="card-body p-4">
+                            <h2 class="h6 fw-bold mb-2">Auditoria no Extrato PF (@Model.LancamentosSalarioPf.Count lançamentos)</h2>
+                            <p class="text-muted small mb-2">Total líquido identificado na categoria Salário: <strong>@Model.TotalSalariosLiquidosExtratoPf.ToString("C2", ptBr)</strong></p>
+                            <div class="table-responsive" style="max-height: 290px;">
+                                <table class="table table-sm mb-0">
+                                    <thead class="table-light">
+                                        <tr><th>Data</th><th>Descrição</th><th class="text-end">Valor</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var item in Model.LancamentosSalarioPf)
+                                        {
+                                            <tr>
+                                                <td class="small cf-num">@item.Data.ToString("dd/MM/yy")</td>
+                                                <td class="small">@item.Descricao</td>
+                                                <td class="small text-end cf-num fw-semibold">@item.Valor.ToString("C2", ptBr)</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FICHA 2: RENDIMENTOS ISENTOS & MEI -->
+        <div class="tab-pane fade" id="tab-isentos">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <h2 class="h5 fw-bold mb-3">Rendimentos Isentos e Não Tributáveis (Código 13 - MEI)</h2>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <div class="border rounded-3 p-3 bg-light">
+                                <div class="small text-muted">Fonte Pagadora (MEI)</div>
+                                <div class="fw-bold">@(Model.RazaoSocialMei ?? "MEI não configurado")</div>
+                                <div class="small text-muted cf-num">CNPJ: @(Model.CnpjMei ?? "-")</div>
+                                <button type="button" class="btn btn-sm btn-outline-primary mt-2" onclick="copiarTexto('@(Model.CnpjMei ?? "")', this)">
+                                    <i class="bi bi-clipboard me-1"></i>Copiar CNPJ
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="border rounded-3 p-3 bg-light">
+                                <div class="small text-muted">Receita Bruta / Despesas MEI (@Model.AnoCalendario)</div>
+                                <div class="fw-bold cf-num">Receita: @Model.ReceitaBrutaMei.ToString("C2", ptBr)</div>
+                                <div class="small text-muted cf-num">Despesas PJ: @Model.DespesasComprovadasMei.ToString("C2", ptBr)</div>
+                                <div class="small text-muted">DASN-SIMEI: @(Model.DasnTransmitida ? $"Transmitida (Recibo {Model.ReciboDasn})" : "Pendente")</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="border rounded-3 p-3 bg-primary-subtle">
+                                <div class="small text-primary fw-semibold">Código 13 — Rendimento de sócio/titular MEI</div>
+                                <div class="fs-4 fw-bold text-primary cf-num">@Model.ParcelaIsentaMeiCod13.ToString("C2", ptBr)</div>
+                                <button type="button" class="btn btn-sm btn-primary mt-1" onclick="copiarTexto('@Model.ParcelaIsentaMeiCod13.ToString("0.00", ptBr)', this)">
+                                    <i class="bi bi-clipboard me-1"></i>Copiar Valor
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="small text-muted">
+                        Outros rendimentos isentos no extrato PF: <strong>@Model.OutrosIsentosExtratoPf.ToString("C2", ptBr)</strong> ·
+                        Isentos nos Informes: <strong>@Model.TotalIsentosInformes.ToString("C2", ptBr)</strong>.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FICHA 3: TRIBUTAÇÃO EXCLUSIVA -->
+        <div class="tab-pane fade" id="tab-exclusiva">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <h2 class="h5 fw-bold mb-3">Rendimentos Sujeitos à Tributação Exclusiva / Definitiva</h2>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="border rounded-3 p-3">
+                                <div class="small text-muted">Código 01 — 13º Salário (Informes)</div>
+                                <div class="fs-4 fw-bold cf-num">@Model.TotalDecimoTerceiro.ToString("C2", ptBr)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="border rounded-3 p-3">
+                                <div class="small text-muted">Código 06 — Rendimentos de Aplicações Financeiras (Extrato PF)</div>
+                                <div class="fs-4 fw-bold cf-num">@Model.TotalRendimentosAplicacoesExtrato.ToString("C2", ptBr)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FICHA 4: PAGAMENTOS EFETUADOS (SAÚDE & EDUCAÇÃO) -->
+        <div class="tab-pane fade" id="tab-pagamentos">
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <div class="card border-0 shadow-sm rounded-4 h-100">
+                        <div class="card-body p-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h2 class="h5 fw-bold mb-0">Despesas Médicas / Saúde</h2>
+                                <span class="badge bg-success-subtle text-success cf-num">Dedutível: @Model.TotalSaudeValidadoDedutivel.ToString("C2", ptBr)</span>
+                            </div>
+                            <p class="small text-muted mb-2">Marque apenas despesas com recibo/nota fiscal e CPF (farmácia comum não é dedutível). Total na categoria: @Model.TotalSaudeBrutoCategoria.ToString("C2", ptBr).</p>
+                            <div class="d-flex gap-2 mb-3">
+                                <form asp-action="DefinirComprovanteEmLote" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="anoCalendario" value="@Model.AnoCalendario" />
+                                    <input type="hidden" name="natureza" value="@((int)NaturezaFiscalIrpfCategoria.DespesaMedicaOdontologica)" />
+                                    <input type="hidden" name="confirmado" value="true" />
+                                    <button type="submit" class="btn btn-xs btn-outline-success">Marcar Todos</button>
+                                </form>
+                                <form asp-action="DefinirComprovanteEmLote" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="anoCalendario" value="@Model.AnoCalendario" />
+                                    <input type="hidden" name="natureza" value="@((int)NaturezaFiscalIrpfCategoria.DespesaMedicaOdontologica)" />
+                                    <input type="hidden" name="confirmado" value="false" />
+                                    <button type="submit" class="btn btn-xs btn-outline-secondary">Desmarcar Todos</button>
+                                </form>
+                            </div>
+                            <div class="table-responsive" style="max-height: 360px;">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr><th>Data</th><th>Descrição</th><th class="text-end">Valor</th><th class="text-center">Dedutível?</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var item in Model.LancamentosSaude)
+                                        {
+                                            <tr>
+                                                <td class="small cf-num">@item.Data.ToString("dd/MM/yy")</td>
+                                                <td class="small">@item.Descricao</td>
+                                                <td class="small text-end cf-num">@item.Valor.ToString("C2", ptBr)</td>
+                                                <td class="text-center">
+                                                    <form asp-action="AlternarComprovante" method="post" class="d-inline">
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="lancamentoId" value="@item.LancamentoId" />
+                                                        <input type="hidden" name="anoCalendario" value="@Model.AnoCalendario" />
+                                                        <button type="submit" class="btn btn-sm @(item.DedutivelIrpfConfirmado ? "btn-success" : "btn-outline-secondary")">
+                                                            @(item.DedutivelIrpfConfirmado ? "Sim" : "Não")
+                                                        </button>
+                                                    </form>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="card border-0 shadow-sm rounded-4 h-100">
+                        <div class="card-body p-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h2 class="h5 fw-bold mb-0">Despesas com Instrução / Educação</h2>
+                                <span class="badge bg-primary-subtle text-primary cf-num">Aplicado: @Model.TotalEducacaoDedutivelAplicado.ToString("C2", ptBr)</span>
+                            </div>
+                            <p class="small text-muted mb-3">Teto legal por pessoa: @Model.TetoAnualEducacaoPorPessoa.ToString("C2", ptBr). Validado bruto: @Model.TotalEducacaoValidadoBruto.ToString("C2", ptBr).</p>
+                            <div class="table-responsive" style="max-height: 360px;">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr><th>Data</th><th>Descrição</th><th class="text-end">Valor</th><th class="text-center">Dedutível?</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var item in Model.LancamentosEducacao)
+                                        {
+                                            <tr>
+                                                <td class="small cf-num">@item.Data.ToString("dd/MM/yy")</td>
+                                                <td class="small">@item.Descricao</td>
+                                                <td class="small text-end cf-num">@item.Valor.ToString("C2", ptBr)</td>
+                                                <td class="text-center">
+                                                    <form asp-action="AlternarComprovante" method="post" class="d-inline">
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="lancamentoId" value="@item.LancamentoId" />
+                                                        <input type="hidden" name="anoCalendario" value="@Model.AnoCalendario" />
+                                                        <button type="submit" class="btn btn-sm @(item.DedutivelIrpfConfirmado ? "btn-success" : "btn-outline-secondary")">
+                                                            @(item.DedutivelIrpfConfirmado ? "Sim" : "Não")
+                                                        </button>
+                                                    </form>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FICHA 5: BENS E DIREITOS -->
+        <div class="tab-pane fade" id="tab-bens">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div>
+                            <h2 class="h5 fw-bold mb-0">Bens e Direitos PF (31/12/@(Model.AnoCalendario - 1) vs. 31/12/@Model.AnoCalendario)</h2>
+                            <span class="small text-muted">Saldos abaixo de R$ 140,00 em ambos os anos são dispensados pela Receita Federal. Contas PJ informativas: @Model.SaldoInformativoContasPj.ToString("C2", ptBr).</span>
+                        </div>
+                        <a asp-controller="Balanco" asp-action="Index" asp-route-ano="@Model.AnoCalendario" class="btn btn-sm btn-outline-primary rounded-pill">
+                            Gerenciar Bens no Balanço
+                        </a>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Grupo / Cód.</th>
+                                    <th>Bem / Conta</th>
+                                    <th>Discriminação Sugerida</th>
+                                    <th class="text-end">31/12/@(Model.AnoCalendario - 1)</th>
+                                    <th class="text-end">31/12/@Model.AnoCalendario</th>
+                                    <th class="text-end">Copiar</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var b in Model.BensEDireitos)
+                                {
+                                    <tr class="@(b.DispensadoMenor140 ? "text-muted" : "")">
+                                        <td><span class="badge bg-light text-dark border">@b.GrupoCodigo</span></td>
+                                        <td class="fw-semibold">
+                                            @b.Titulo
+                                            @if (b.DispensadoMenor140)
+                                            {
+                                                <span class="badge bg-secondary-subtle text-secondary ms-1" style="font-size:0.65rem;">Dispensado (&lt; R$ 140)</span>
+                                            }
+                                        </td>
+                                        <td class="small">@b.DiscriminacaoSugerida</td>
+                                        <td class="text-end cf-num">@b.SaldoAnterior.ToString("C2", ptBr)</td>
+                                        <td class="text-end cf-num fw-bold">@b.SaldoAtual.ToString("C2", ptBr)</td>
+                                        <td class="text-end">
+                                            <button type="button" class="btn btn-sm btn-light border" onclick="copiarTexto('@b.DiscriminacaoSugerida.Replace("'", "\\'")', this)">
+                                                <i class="bi bi-clipboard"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                                <tr class="table-primary fw-bold">
+                                    <td colspan="3">TOTAL BENS E DIREITOS PF</td>
+                                    <td class="text-end cf-num">@Model.TotalBensAnterior.ToString("C2", ptBr)</td>
+                                    <td class="text-end cf-num">@Model.TotalBensAtual.ToString("C2", ptBr)</td>
+                                    <td></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FICHA 6: DÍVIDAS E ÔNUS REAIS -->
+        <div class="tab-pane fade" id="tab-dividas">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <h2 class="h5 fw-bold mb-3">Dívidas e Ônus Reais (31/12/@(Model.AnoCalendario - 1) vs. 31/12/@Model.AnoCalendario)</h2>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Cód.</th>
+                                    <th>Credor / Conta</th>
+                                    <th>Discriminação</th>
+                                    <th class="text-end">31/12/@(Model.AnoCalendario - 1)</th>
+                                    <th class="text-end">31/12/@Model.AnoCalendario</th>
+                                    <th class="text-end">Pago no Ano</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (!Model.DividasEOnus.Any())
+                                {
+                                    <tr><td colspan="6" class="text-muted small py-3">Nenhuma dívida/ônus real registrado para @Model.AnoCalendario.</td></tr>
+                                }
+                                else
+                                {
+                                    @foreach (var d in Model.DividasEOnus)
+                                    {
+                                        <tr>
+                                            <td><span class="badge bg-light text-dark border">@d.Codigo</span></td>
+                                            <td class="fw-semibold">
+                                                @d.Titulo
+                                                @if (d.ObrigatorioAcima5Mil)
+                                                {
+                                                    <span class="badge bg-warning-subtle text-warning-emphasis ms-1" style="font-size:0.65rem;">Obrigatório (&gt; R$ 5 mil)</span>
+                                                }
+                                            </td>
+                                            <td class="small">@d.DiscriminacaoSugerida</td>
+                                            <td class="text-end cf-num">@d.SaldoAnterior.ToString("C2", ptBr)</td>
+                                            <td class="text-end cf-num fw-bold text-danger">@d.SaldoAtual.ToString("C2", ptBr)</td>
+                                            <td class="text-end cf-num text-success">@d.ValorPagoNoAno.ToString("C2", ptBr)</td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Informe de Rendimentos -->
+<div class="modal fade" id="modalInformeIrpf" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <form asp-action="SalvarInforme" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="Id" id="infId" value="0" />
+                <input type="hidden" name="AnoCalendario" value="@Model.AnoCalendario" />
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold" id="modalInformeTitulo">Informe de Rendimentos (@Model.AnoCalendario)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-7">
+                            <label class="form-label small fw-semibold">Nome da Fonte Pagadora</label>
+                            <input type="text" name="NomeFontePagadora" id="infFonte" class="form-control" required maxlength="160" placeholder="Ex: Prefeitura Municipal" />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">CNPJ</label>
+                            <input type="text" name="CnpjFontePagadora" id="infCnpj" class="form-control" maxlength="25" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Rend. Tributáveis Brutos (R$)</label>
+                            <input type="text" inputmode="decimal" name="RendimentosTributaveisBrutos" id="infTrib" class="form-control" value="0,00" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Previdência Oficial / INSS (R$)</label>
+                            <input type="text" inputmode="decimal" name="PrevidenciaOficial" id="infInss" class="form-control" value="0,00" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">IRRF Retido na Fonte (R$)</label>
+                            <input type="text" inputmode="decimal" name="IrrfRetido" id="infIrrf" class="form-control" value="0,00" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">13º Salário Líquido (R$)</label>
+                            <input type="text" inputmode="decimal" name="DecimoTerceiroLiquido" id="infDecimo" class="form-control" value="0,00" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Rendimentos Isentos (R$)</label>
+                            <input type="text" inputmode="decimal" name="RendimentosIsentos" id="infIsentos" class="form-control" value="0,00" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Salvar Informe</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function fmtBr(v) { return (Number(v) || 0).toFixed(2).replace('.', ','); }
+
+        function abrirModalNovoInforme() {
+            document.getElementById('modalInformeTitulo').textContent = 'Novo Informe de Rendimentos (@Model.AnoCalendario)';
+            document.getElementById('infId').value = '0';
+            document.getElementById('infFonte').value = '';
+            document.getElementById('infCnpj').value = '';
+            document.getElementById('infTrib').value = '0,00';
+            document.getElementById('infInss').value = '0,00';
+            document.getElementById('infIrrf').value = '0,00';
+            document.getElementById('infDecimo').value = '0,00';
+            document.getElementById('infIsentos').value = '0,00';
+            new bootstrap.Modal(document.getElementById('modalInformeIrpf')).show();
+        }
+
+        function editarInforme(inf) {
+            document.getElementById('modalInformeTitulo').textContent = 'Editar Informe de Rendimentos (@Model.AnoCalendario)';
+            document.getElementById('infId').value = inf.id;
+            document.getElementById('infFonte').value = inf.nomeFontePagadora || '';
+            document.getElementById('infCnpj').value = inf.cnpjFontePagadora || '';
+            document.getElementById('infTrib').value = fmtBr(inf.rendimentosTributaveisBrutos);
+            document.getElementById('infInss').value = fmtBr(inf.previdenciaOficial);
+            document.getElementById('infIrrf').value = fmtBr(inf.irrfRetido);
+            document.getElementById('infDecimo').value = fmtBr(inf.decimoTerceiroLiquido);
+            document.getElementById('infIsentos').value = fmtBr(inf.rendimentosIsentos);
+            new bootstrap.Modal(document.getElementById('modalInformeIrpf')).show();
+        }
+
+        function copiarTexto(texto, btn) {
+            if (!texto) return;
+            navigator.clipboard.writeText(texto).then(() => {
+                if (!btn) return;
+                const orig = btn.innerHTML;
+                btn.innerHTML = '<i class="bi bi-check-lg text-success"></i>';
+                setTimeout(() => btn.innerHTML = orig, 1500);
+            });
+        }
+    </script>
+}

@@ -45,6 +45,10 @@
                     <i class="bi bi-grid-1x2-fill"></i>
                     <span>Painel Executivo</span>
                 </a>
+                <a class="cf-nav-link @(IsActive("Balanco", "Index") ? "active" : "")" asp-controller="Balanco" asp-action="Index">
+                    <i class="bi bi-columns-gap"></i>
+                    <span>Balanço Patrimonial</span>
+                </a>
                 <a class="cf-nav-link @(IsActive("Home", "Diagnostico") ? "active" : "")" asp-controller="Home" asp-action="Diagnostico">
                     <i class="bi bi-shield-check"></i>
                     <span>Auditoria &amp; Diagnóstico</span>
@@ -69,6 +73,10 @@
                 </a>
 
                 <div class="cf-nav-group-label">Corporativo &amp; Fiscal</div>
+                <a class="cf-nav-link @(IsActive("Irpf", "Index") ? "active" : "")" asp-controller="Irpf" asp-action="Index">
+                    <i class="bi bi-file-earmark-person"></i>
+                    <span>Declaração IRPF</span>
+                </a>
                 <a class="cf-nav-link @(IsActive("Prefeituras") ? "active" : "")" asp-controller="Prefeituras" asp-action="Index">
                     <i class="bi bi-building-check"></i>
                     <span>Contratos &amp; Prefeituras</span>
@@ -131,6 +139,9 @@
                     <a class="cf-nav-link @(IsActive("Home", "Index") ? "active" : "")" asp-controller="Home" asp-action="Index">
                         <i class="bi bi-grid-1x2-fill"></i><span>Painel Executivo</span>
                     </a>
+                    <a class="cf-nav-link @(IsActive("Balanco", "Index") ? "active" : "")" asp-controller="Balanco" asp-action="Index">
+                        <i class="bi bi-columns-gap"></i><span>Balanço Patrimonial</span>
+                    </a>
                     <a class="cf-nav-link @(IsActive("Home", "Diagnostico") ? "active" : "")" asp-controller="Home" asp-action="Diagnostico">
                         <i class="bi bi-shield-check"></i><span>Auditoria &amp; Diagnóstico</span>
                     </a>
@@ -150,6 +161,9 @@
                     </a>
 
                     <div class="cf-nav-group-label">Corporativo &amp; Fiscal</div>
+                    <a class="cf-nav-link @(IsActive("Irpf", "Index") ? "active" : "")" asp-controller="Irpf" asp-action="Index">
+                        <i class="bi bi-file-earmark-person"></i><span>Declaração IRPF</span>
+                    </a>
                     <a class="cf-nav-link @(IsActive("Prefeituras") ? "active" : "")" asp-controller="Prefeituras" asp-action="Index">
                         <i class="bi bi-building-check"></i><span>Contratos &amp; Prefeituras</span>
                     </a>

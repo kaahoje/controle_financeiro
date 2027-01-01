@@ -40,7 +40,7 @@ namespace GestorContas.Web.Controllers
         // POST: Categorias/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Nome,TipoFluxo,NaturezaOrcamentaria,ParaTransferencia,EhImpostoMei")] Categoria categoria)
+        public async Task<IActionResult> Create([Bind("Id,Nome,TipoFluxo,NaturezaOrcamentaria,ParaTransferencia,EhImpostoMei,NaturezaFiscalIrpf")] Categoria categoria)
         {
             if (ModelState.IsValid)
             {
@@ -83,7 +83,7 @@ namespace GestorContas.Web.Controllers
         // POST: Categorias/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("Id,Nome,TipoFluxo,NaturezaOrcamentaria,ParaTransferencia,EhImpostoMei")] Categoria categoria)
+        public async Task<IActionResult> Edit(int id, [Bind("Id,Nome,TipoFluxo,NaturezaOrcamentaria,ParaTransferencia,EhImpostoMei,NaturezaFiscalIrpf")] Categoria categoria)
         {
             if (id != categoria.Id)
             {
