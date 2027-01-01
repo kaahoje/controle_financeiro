@@ -176,11 +176,6 @@ namespace GestorContas.Web.Models.Mei
         [StringLength(1000)]
         public string? Observacoes { get; set; }
 
-        public int? LancamentoOrigemId { get; set; }
-
-        [ForeignKey(nameof(LancamentoOrigemId))]
-        public Lancamento? LancamentoOrigem { get; set; }
-
         public DateTime DataAtualizacao { get; set; } = DateTime.Now;
 
         [NotMapped]
